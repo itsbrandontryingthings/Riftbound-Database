@@ -1003,6 +1003,9 @@ html.newyear .ny-row:not(.cn-row),html.cny .cn-row{display:flex;justify-content:
   .ny-fw{display:none!important}
   html.newyear .ny-fall,html.cny .cn-fall{display:none}
 }
+.dk-also{font-size:12.5px;line-height:1.35;color:var(--muted);display:flex;flex-wrap:wrap;gap:0 4px;min-width:0;overflow-wrap:anywhere}
+.dk-also.short b,.dk-short{color:var(--warn)}
+.dk-also:not(.short) span:last-child{color:var(--ok)}
 </style>
 
 <script>(() => {
@@ -2765,6 +2768,32 @@ function dkStatus(r){
   if (!r.known) return `<span class="unk">Not found in the database. Check the spelling.</span>`;
   return r.miss ? `<span class="dk-buy">buy ${r.miss}${r.cheap ? " · " + esc(m1(r.miss * r.cheap.price)) : ""}</span>` : `<span class="dk-got">got all ${r.q}</span>`;
 }
+// copies of each card every deck uses (sideboards only with Include sideboard on)
+function dkUse(){
+  const out = {};
+  for (const d of allDecks()) for (const s of parseDeck(d.text)){
+    if (!withSide && isSide(s)) continue;
+    for (const r of s.rows){ if (!groups[r.key]) continue; const m = out[r.key] || (out[r.key] = {}); m[d.id] = (m[d.id] || 0) + r.q; }
+  }
+  return out;
+}
+let dkUseNow = {};
+// this card in your other decks: {others: [{name, q}], total, own, short}
+function dkShareOf(key){
+  const m = dkUseNow[key]; if (!m) return null;
+  const others = Object.keys(m).filter(id => id !== curDeck).map(id => ({name: (allDecks().find(d => d.id === id) || {}).name || "Another deck", q: m[id]}));
+  if (!others.length) return null;
+  const total = Object.values(m).reduce((a, n) => a + n, 0), own = ownedOf(key);
+  return {others, total, own, short: Math.max(0, total - own)};
+}
+function dkShare(r){
+  if (!r.known) return "";
+  const s = dkShareOf(r.key); if (!s) return "";
+  const where = s.others.map(o => `${esc(o.name)} (${o.q})`).join(", ");
+  return `<div class="dk-also${s.short ? " short" : ""}"><span>Also in ${where}.</span> ${s.short
+    ? `<span>Your decks need ${s.total} together and you have ${s.own}: <b>buy ${s.short} more</b> to build them all.</span>`
+    : `<span>✓ You have enough for all of them (${s.own} for ${s.total}).</span>`}</div>`;
+}
 function dkRowHTML(r, view, size){
   const c = r.show, dom = c && c.domains && c.domains[0] ? `--dc:var(--${c.domains[0].toLowerCase()})` : "";
   const thumb = c ? thumbHTML(c, view === "grid" ? (PHONE() && size === "s" ? 480 : 744) : (size === "s" ? 160 : 744)) : '<span class="thumb none" aria-hidden="true">No<br>image</span>';
@@ -2776,11 +2805,11 @@ function dkRowHTML(r, view, size){
   const ctl = r.known ? `<div class="dk-ctl"><span class="dk-pair">${dkHaveCtl(r, view === "grid")}</span></div>` : "";
   const rm = `<button class="dk-rm" data-act="rm" aria-label="Remove ${esc(r.name)} from this deck" title="Remove from this deck">✕</button>`;
   if (view === "grid") return `<div class="card tile dk-tile${r.miss ? "" : " done"}" data-s="${r.si}" data-r="${r.ri}" style="${dom}">${thumb}${c && (groups[r.key] || []).some(x => (x.ban === "std" && !x.banSoon)) ? '<span class="tban">BANNED</span>' : ""}${rm}
-    <span class="tname">${name}</span><div class="tsub"><b class="dk-q">${r.q}×</b> ${set || esc(r.name)}</div><div class="dk-st">${dkStatus(r)}${price}</div>${ctl}</div>`;
+    <span class="tname">${name}</span><div class="tsub"><b class="dk-q">${r.q}×</b> ${set || esc(r.name)}</div><div class="dk-st">${dkStatus(r)}${price}</div>${dkShare(r)}${ctl}</div>`;
   return `<div class="dk-card${r.miss ? "" : " done"}" data-s="${r.si}" data-r="${r.ri}" style="${dom}">${thumb}
     <div class="dk-main"><div class="dk-top"><span class="name">${name}</span>${rm}</div>
       <div class="dk-sub"><span class="dk-q">${r.q}× <span>${esc(kind)}</span></span>${set}${ban}</div>
-      <div class="dk-st">${dkStatus(r)}${price}</div>${ctl}</div></div>`;
+      <div class="dk-st">${dkStatus(r)}${price}</div>${dkShare(r)}${ctl}</div></div>`;
 }
 const setCol = {VEN: "chaos", UNL: "fury", SFD: "mind", OGN: "body", OGS: "body", OPP: "order", PR: "order", JDG: "order"};
 function renderDecks(){
@@ -2794,7 +2823,9 @@ function renderDecks(){
   $("deck-tabs").innerHTML = decks.map(d => { const s = dkStats(d); return `<button data-d="${esc(d.id)}" aria-pressed="${d.id===curDeck}"><b>${esc(d.name)}</b><small>${s.have}/${s.need} copies · ${s.need-s.have ? esc(money(s.cost))+" to finish" : "complete"}</small></button>`; }).join("");
   const d = decks.find(x => x.id === curDeck), S = dkStats(d), pct = S.need ? S.have / S.need * 100 : 0, custom = customDecks.some(x => x.id === d.id), isBuiltin = BUILTIN.some(b => b.id === d.id);
   const view = st.dview === "grid" ? "grid" : "list", size = ["s","m","l"].includes(st.size) ? st.size : "m", hide = !!st.dhide;
+  dkUseNow = dkUse();
   const checks = dkChecks(S), all = S.counted.flatMap(s => s.rows);
+  const shared = [...new Set(all.filter(r => r.known).map(r => r.key))].map(dkShareOf).filter(Boolean), sharedShort = shared.reduce((a, s) => a + s.short, 0);
   const buys = all.filter(r => r.miss && r.cheap).sort((a, b) => b.miss * b.cheap.price - a.miss * a.cheap.price);
   const buyCopies = all.reduce((a, r) => a + (r.known ? r.miss : 0), 0), buyKinds = new Set(all.filter(r => r.miss && r.known).map(r => r.key)).size;
   const top = buys.slice(0, 2), topShare = S.cost ? Math.round(top.reduce((a, r) => a + r.miss * r.cheap.price, 0) / S.cost * 100) : 0;
@@ -2821,7 +2852,7 @@ function renderDecks(){
       ${d.shared ? `<span class="tag ok">✓ Shared by link</span><button class="btn" id="dk-link">Copy share link</button><button class="btn" id="dk-unshare">Stop sharing</button>` : `<button class="btn" id="dk-share">Share with friends</button>`}
       ${custom ? `<button class="btn danger" id="dk-del">${armDelete ? (isBuiltin ? "Tap again to restore the original list" : "Tap again to delete this deck") : (isBuiltin ? "Restore original list" : "Delete deck")}</button>` : ""}
     </div>
-    <p class="meta">"I have" is your collection: any printing of a card counts, and tapping a number adds or removes copies in Collection too. New copies are added as the printing shown on the card. "Cost to finish" uses the cheapest printing of each missing card.${S.unknown ? ` ${S.unknown} card name${S.unknown===1?" isn't":"s aren't"} in the database, marked below.` : ""}</p>`;
+    <p class="meta">"I have" is your collection: any printing of a card counts, and tapping a number adds or removes copies in Collection too. New copies are added as the printing shown on the card. "Cost to finish" uses the cheapest printing of each missing card.${shared.length ? ` ${shared.length} of this deck's cards ${shared.length === 1 ? "is" : "are"} also in your other decks${sharedShort ? `: to build all your decks at once you'd need <b class="dk-short">${sharedShort} more cop${sharedShort === 1 ? "y" : "ies"}</b> (marked under each card)` : ", and you have enough copies for all of them"}.` : ""}${S.unknown ? ` ${S.unknown} card name${S.unknown===1?" isn't":"s aren't"} in the database, marked below.` : ""}</p>`;
   const gridCls = `list grid dkg${size !== "s" ? " sz-" + size : ""}`;
   const secOpts = S.secs.map(s => `<option value="${s.si}">${esc(s.label)}</option>`).join("");
   const tools = `<div class="dk-tools" role="toolbar" aria-label="How to show this deck's cards">
