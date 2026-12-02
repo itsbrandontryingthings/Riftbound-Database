@@ -1072,6 +1072,7 @@ window.NY_SEASON = (() => {
     <button role="tab" id="t-collection" aria-selected="true" aria-controls="view-collection">Collection</button>
     <button role="tab" id="t-packs" aria-selected="false" aria-controls="view-packs">Open Packs</button>
     <button role="tab" id="t-decks" aria-selected="false" aria-controls="view-decks">My Decks</button>
+    <button role="tab" id="t-dream" aria-selected="false" aria-controls="view-dream">Dream Decks</button>
     <button role="tab" id="t-shop" aria-selected="false" aria-controls="view-shop">Marketplace</button>
     <button role="tab" id="t-wish" aria-selected="false" aria-controls="view-wish">Wish List</button>
     <button role="tab" id="t-friends" aria-selected="false" aria-controls="view-friends">Friends</button>
@@ -1330,6 +1331,14 @@ window.NY_SEASON = (() => {
         <div class="frow"><button class="btn primary" id="dk-save">Save deck</button><button class="btn" id="dk-cancel" hidden>Cancel editing</button><span class="meta" id="dk-msg" aria-live="polite"></span></div>
       </div>
     </details>
+  </section>
+
+  <section class="view" id="view-dream" role="tabpanel" aria-labelledby="t-dream" hidden>
+    <div class="panel deckintro">
+      <h2>Dream Decks</h2>
+      <p>Decks you'd like to build one day but don't have yet. They work just like My Decks (see what you own, what's missing and what it would cost to finish) but they stay separate: dream decks don't go on your Marketplace shopping list and don't count against the cards your real decks use.</p>
+      <p class="meta">Built one? Tap <b>✓ I Built It: Move to My Decks</b>. Add a dream deck at the bottom of this page.</p>
+    </div>
   </section>
 
   <details class="panel" id="backup">
@@ -2034,7 +2043,7 @@ function waToDeck(d, c, q){
   d.text = deckToText(secs); delete d.own;
 }
 function waRedraw(){
-  if (st.tab === "wish") renderWish(); if (st.tab === "decks") renderDecks();
+  if (st.tab === "wish") renderWish(); if (dkOnTab()) renderDecks();
   if (st.tab === "shop" && typeof renderShop === "function") renderShop();
 }
 $("wa-go").addEventListener("click", () => {
@@ -2122,7 +2131,7 @@ function renderList(){
   $("fcount").textContent = nf ? nf : ""; syncReset();
   $("count").textContent = `${shown.length.toLocaleString()} card${shown.length===1?"":"s"}` + (st.set ? ` in ${many(st.set).map(s => setName[s]).join(" + ")}` : "");
 }
-function render(){ if ($("cset")) msVal($("cset"), st.set); renderSummary(); renderList(); if (st.tab === "decks") renderDecks(); if (st.tab === "packs") renderPack(); if (st.tab === "wish") renderWish(); if (st.tab === "shop") renderShop(); LS.set("rb-filters", {...st, doms:[...st.doms], limit:undefined}); }
+function render(){ if ($("cset")) msVal($("cset"), st.set); renderSummary(); renderList(); if (dkOnTab()) renderDecks(); if (st.tab === "packs") renderPack(); if (st.tab === "wish") renderWish(); if (st.tab === "shop") renderShop(); LS.set("rb-filters", {...st, doms:[...st.doms], limit:undefined}); }
 
 // ---- events
 $("list").addEventListener("click", e => {
@@ -2234,25 +2243,39 @@ function adjust(id, d){
   const row = document.querySelector(`#list .card[data-id="${CSS.escape(id)}"]`);
   if (row){ row.classList.toggle("got", n>0); row.querySelector('button[data-a="-1"]').parentElement.querySelector("output").textContent = n; row.querySelector('button[data-a="-1"]').disabled = !n; row.querySelector(".price").outerHTML = priceHTML(byId[id], n); }
   renderSummary(); queueSave();
-  if (st.tab === "decks") renderDecks();
+  if (dkOnTab()) renderDecks();
   if (st.tab === "shop") renderShop();
   if (wish._shop && wish._shop.shared && typeof syncShared === "function") syncShared();
   return n;
 }
 
 // ---- tabs
+function dkOnTab(){ return st.tab === "decks" || st.tab === "dream"; }
+function dkDream(){ return st.tab === "dream"; }
+function dkDecks(){ return allDecks().filter(d => !!d.dream === dkDream()); }
+// the one deck workspace moves into whichever deck tab is open; each tab remembers its own deck
+function dkPlace(t){
+  const from = $(t === "dream" ? "view-decks" : "view-dream"), to = $("view-" + t);
+  [...from.children].filter(e => !e.classList.contains("deckintro")).forEach(e => to.appendChild(e));
+  const want = LS.get(t === "dream" ? "rb-dream-deck" : "rb-deck");
+  const list = allDecks().filter(d => !!d.dream === (t === "dream"));
+  curDeck = list.some(d => d.id === want) ? want : (list.some(d => d.id === curDeck) ? curDeck : (list[0] || {}).id || "");
+  armDelete = false;
+  if (editingId && !list.some(d => d.id === editingId)) stopEditing();
+  if (!editingId) $("dk-title").textContent = t === "dream" ? "Add a Dream Deck" : "Add a Deck";
+}
 function showTab(t){
   st.tab = t;
-  for (const k of ["collection","packs","decks","friends","wish","shop"]){ $("t-"+k).setAttribute("aria-selected", k===t); $("view-"+k).hidden = k!==t; }
+  for (const k of ["collection","packs","decks","dream","friends","wish","shop"]){ $("t-"+k).setAttribute("aria-selected", k===t); $("view-"+k).hidden = k!==t; }
   if (t === "collection") renderList();
   if (t === "packs"){ renderPack(); setTimeout(() => $("qa-q").focus(), 0); }
-  if (t === "decks") renderDecks();
+  if (t === "decks" || t === "dream"){ dkPlace(t); renderDecks(); }
   if (t === "wish") renderWish();
   if (t === "shop"){ renderShop(); renderFriends(); }
   if (t === "friends") renderFriends();
   LS.set("rb-filters", {...st, doms:[...st.doms], limit:undefined});
 }
-["collection","packs","decks","friends","wish","shop"].forEach(k => $("t-"+k).addEventListener("click", () => showTab(k)));
+["collection","packs","decks","dream","friends","wish","shop"].forEach(k => $("t-"+k).addEventListener("click", () => showTab(k)));
 
 // ---- open packs (quick add)
 META.sets.forEach(s => $("qa-set").insertAdjacentHTML("beforeend", `<option value="${s.code}">${esc(s.name)}</option>`));
@@ -2771,7 +2794,7 @@ function dkStatus(r){
 // copies of each card every deck uses (sideboards only with Include sideboard on)
 function dkUse(){
   const out = {};
-  for (const d of allDecks()) for (const s of parseDeck(d.text)){
+  for (const d of allDecks().filter(d => !d.dream || d.id === curDeck)) for (const s of parseDeck(d.text)){
     if (!withSide && isSide(s)) continue;
     for (const r of s.rows){ if (!groups[r.key]) continue; const m = out[r.key] || (out[r.key] = {}); m[d.id] = (m[d.id] || 0) + r.q; }
   }
@@ -2813,10 +2836,10 @@ function dkRowHTML(r, view, size){
 }
 const setCol = {VEN: "chaos", UNL: "fury", SFD: "mind", OGN: "body", OGS: "body", OPP: "order", PR: "order", JDG: "order"};
 function renderDecks(){
-  const decks = allDecks();
+  const decks = dkDecks();
   if (!decks.length){
     $("deck-tabs").innerHTML = ""; $("deck-body").innerHTML = "";
-    $("deck-summary").innerHTML = `<h2>No Decks Yet</h2><p class="meta">Paste a decklist below to see which cards you already own, what's missing, and what it would cost to finish. Your decks are private: nobody else who opens this page can see them.</p>`;
+    $("deck-summary").innerHTML = dkDream() ? `<h2>No Dream Decks Yet</h2><p class="meta">Paste the list of a deck you'd like to build one day below. You'll see which cards you already own and what it would cost to finish, without it touching your shopping list.</p>` : `<h2>No Decks Yet</h2><p class="meta">Paste a decklist below to see which cards you already own, what's missing, and what it would cost to finish. Your decks are private: nobody else who opens this page can see them.</p>`;
     $("deck-add").open = true; return;
   }
   if (!decks.find(d => d.id === curDeck)) curDeck = decks[0].id;
@@ -2849,6 +2872,7 @@ function renderDecks(){
       <button class="btn" id="dk-copylist">Copy decklist</button>
       <button class="btn" id="dk-copy">Copy shopping list</button>
       <button class="btn" id="dk-edit">Edit list as text</button>
+      <button class="btn${d.dream ? " primary" : ""}" id="dk-move">${d.dream ? "✓ I Built It: Move to My Decks" : "Move to Dream Decks"}</button>
       ${d.shared ? `<span class="tag ok">✓ Shared by link</span><button class="btn" id="dk-link">Copy share link</button><button class="btn" id="dk-unshare">Stop sharing</button>` : `<button class="btn" id="dk-share">Share with friends</button>`}
       ${custom ? `<button class="btn danger" id="dk-del">${armDelete ? (isBuiltin ? "Tap again to restore the original list" : "Tap again to delete this deck") : (isBuiltin ? "Restore original list" : "Delete deck")}</button>` : ""}
     </div>
@@ -3085,7 +3109,7 @@ $("shop-body").addEventListener("click", e => { if (e.target.id === "shf-clear")
 const shopP = () => wish._shop || {};
 function setShop(ch){ wish._shop = {...shopP(), ...ch}; saveWish(); renderShop(); }
 function shopItems(){
-  const P = shopP(), skip = new Set(P.skip || []), decks = allDecks().filter(d => !skip.has(d.id)), need = {}, by = {};
+  const P = shopP(), skip = new Set(P.skip || []), decks = allDecks().filter(d => !d.dream && !skip.has(d.id)), need = {}, by = {};
   let unknown = 0;
   for (const d of decks){
     const per = {};
@@ -3125,7 +3149,7 @@ function shopRowHTML(x, view, size){
       <div class="dk-st">${status}</div>${decks}<div class="sh-act">${bought}</div></div></div>`;
 }
 function renderShop(){
-  const P = shopP(), all = allDecks(), view = st.sview === "grid" ? "grid" : "list", size = ["s","m","l"].includes(st.size) ? st.size : "m";
+  const P = shopP(), all = allDecks().filter(d => !d.dream), view = st.sview === "grid" ? "grid" : "list", size = ["s","m","l"].includes(st.size) ? st.size : "m";
   if (!all.length && !Object.keys(P.extra || {}).length){
     $("shop-summary").innerHTML = `<h3 class="of-h">${mkFoldBtn("overview", "Shopping List Overview")}</h3><p class="meta">Add a deck in <b>My Decks</b> and every card it still needs goes on your shopping list, after the cards in your collection. You can also add single cards just below, or tap <b>🛒 Buy</b> on any card in Collection.</p><div class="frow"><button class="btn primary" id="sh-go-decks">Go to My Decks</button></div>`;
     $("shop-head").innerHTML = shopHead(0, 0); $("shop-tools").innerHTML = ""; $("sh-filtp").hidden = true;
@@ -3799,7 +3823,7 @@ $("deck-body").addEventListener("submit", e => {
   d.text = deckToText(secs); saveDecks(); renderDecks();
   $("dk-addmsg").textContent = `Added ${q} ${realName} to ${sec.label}.`;
 });
-$("deck-tabs").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; curDeck = b.dataset.d; armDelete = false; if (editingId && editingId !== curDeck){ stopEditing(); $("deck-add").open = false; } LS.set("rb-deck", curDeck); renderDecks(); });
+$("deck-tabs").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; curDeck = b.dataset.d; armDelete = false; if (editingId && editingId !== curDeck){ stopEditing(); $("deck-add").open = false; } LS.set(dkDream() ? "rb-dream-deck" : "rb-deck", curDeck); renderDecks(); });
 $("deck-summary").addEventListener("change", e => { if (e.target.id === "dk-side"){ withSide = e.target.checked; LS.set("rb-side", withSide); renderDecks(); } });
 $("deck-summary").addEventListener("click", e => {
   if (e.target.id === "dk-copy"){
@@ -3811,7 +3835,7 @@ $("deck-summary").addEventListener("click", e => {
     if (!armDelete){ armDelete = true; renderDecks(); return; }
     const keep = BUILTIN.some(b => b.id === curDeck);
     customDecks = customDecks.filter(x => x.id !== curDeck); armDelete = false;
-    if (!keep) curDeck = (allDecks()[0]||{}).id || "";
+    if (!keep) curDeck = (dkDecks()[0]||{}).id || "";
     if (editingId) stopEditing();
     saveDecks(); renderDecks();
   }
@@ -3824,6 +3848,16 @@ $("deck-summary").addEventListener("click", e => {
     $("dk-title").textContent = `Edit Deck: ${d.name}`; $("dk-save").textContent = "Save changes"; $("dk-cancel").hidden = false; $("dk-msg").textContent = "";
     $("deck-add").open = true; $("deck-add").scrollIntoView({behavior:"smooth", block:"start"}); $("dk-list").focus({preventScroll:true});
   }
+});
+$("deck-summary").addEventListener("click", e => {
+  if (e.target.id !== "dk-move") return;
+  const d = editableDeck(); if (!d) return;
+  if (d.dream) delete d.dream; else d.dream = true;
+  if (editingId === d.id) stopEditing();
+  LS.set(d.dream ? "rb-dream-deck" : "rb-deck", d.id); saveDecks();
+  showTab(d.dream ? "dream" : "decks");
+  const n = $("dk-addmsg"); if (n) n.textContent = "";
+  $("deck-summary").scrollIntoView({behavior: "smooth", block: "start"});
 });
 function stopEditing(){
   editingId = null; $("dk-name").value = ""; $("dk-list").value = "";
@@ -3864,19 +3898,19 @@ $("dk-save").addEventListener("click", () => {
   const secs = parseDeck(text); if (!secs.length){ $("dk-msg").textContent = "No cards found. Each line needs a number and a card name, like 3 Tideturner."; return; }
   if (editingId){
     const old = allDecks().find(x => x.id === editingId) || {};
-    const d = {id:editingId, name, sub: old.sub || "Your deck", text, shared: !!old.shared, shareName: old.shareName};
+    const d = {id:editingId, name, sub: old.sub || "Your deck", text, shared: !!old.shared, shareName: old.shareName, ...(old.dream ? {dream: true} : {})};
     const i = customDecks.findIndex(x => x.id === editingId);
     if (i >= 0) customDecks[i] = d; else customDecks.push(d);   // first edit of a built-in deck saves your version
     curDeck = editingId; stopEditing(); $("dk-msg").textContent = `Saved changes to ${name}.`;
   } else {
-    const d = {id:"d"+Date.now().toString(36), name, sub:"Your deck", text}; customDecks.push(d); curDeck = d.id;
+    const d = {id:"d"+Date.now().toString(36), name, sub:"Your deck", text, ...(dkDream() ? {dream: true} : {})}; customDecks.push(d); curDeck = d.id;
     $("dk-name").value = ""; $("dk-list").value = ""; $("dk-msg").textContent = `Saved ${name}.`;
   }
   saveDecks(); $("deck-add").open = false; armDelete = false; renderDecks();
   $("deck-summary").scrollIntoView({behavior:"smooth", block:"start"});
 });
 function saveDecks(){
-  LS.set("rb-decks", customDecks); LS.set("rb-deck", curDeck); cloudSave(); syncShared();
+  LS.set("rb-decks", customDecks); LS.set(dkDream() ? "rb-dream-deck" : "rb-deck", curDeck); cloudSave(); syncShared();
   if (deckStore) deckStore.set({decks: customDecks, savedAt: new Date().toISOString()}).catch(() => {});
 }
 
@@ -3922,7 +3956,7 @@ async function connect(){
     deckStore = db.doc("data/users/" + uid + "/decks");
     deckStore.get().then(snap => {
       const remote = snap.exists ? (snap.data().decks || []) : null;
-      if (remote){ customDecks = remote.map(d => ({...d})); LS.set("rb-decks", customDecks); if (st.tab === "decks") renderDecks(); }
+      if (remote){ customDecks = remote.map(d => ({...d})); LS.set("rb-decks", customDecks); if (dkOnTab()) renderDecks(); }
       else if (customDecks.length) saveDecks();
     }).catch(() => {});
     const local = {...counts};
@@ -4276,7 +4310,7 @@ async function loadShareTokens(){
 }
 sb_onSignedIn = () => { loadShareProfile(); loadShareTokens(); loadOffers(true); setTimeout(() => loadMyOffers(true), 800); frCache = null; if (st.tab === "friends" || st.tab === "shop") renderFriends(); };
 ["cset", "type", "rarity", "kw", "tg"].concat(...["wlf", "shf", "mkf"].map(f => ["set", "dom", "type", "rar"].map(k => f + "-" + k))).forEach(id => multiSel($(id)));
-syncControls(); render(); showTab(["collection","packs","decks","friends","wish","shop"].includes(st.tab) ? st.tab : "collection"); connect(); cloudInit(); showAcct();
+syncControls(); render(); showTab(["collection","packs","decks","dream","friends","wish","shop"].includes(st.tab) ? st.tab : "collection"); connect(); cloudInit(); showAcct();
 function openSharedFromURL(){
   const t = tokenFrom(location.hash); if (!t) return;
   addLink(t, true);
