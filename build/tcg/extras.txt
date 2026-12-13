@@ -494,3 +494,5 @@ RWB|722662|The Grand Plaza (Oversized)|293a|Promo||Battlefield
 SGN|710873|Ultrasoft Poro (Secret Garden)|003|Promo|Order|Unit
 SGN|710874|Lillia, Bashful Bloom (Secret Garden)|001|Promo|Calm;Mind|Legend
 SGN|710875|Ivern, Green Father (Secret Garden)|002|Promo|Calm;Order|Legend
+OGN|653117|Buff|T|Common||Token
+PR|663004|Buff // Buff (Fist Bump Promo)|T|Promo||

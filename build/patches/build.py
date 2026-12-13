@@ -188,12 +188,13 @@ def add_extras(cards, tcg_dir):
         ref = by_name.get(base.lower()) or by_name.get(base.replace(", ", " - ", 1).lower())
         if ref: base = ref["name"]
         if ref: typ = ref["type"]
+        elif ttype == "Token": typ = "Unit"   # single-sided token ("Buff")
         elif ttype: typ = ttype.replace("Champion ", "").replace("Signature ", "")
         else: typ = "Rune" if base.endswith(" Rune") else "Battlefield" if tag == "Oversized" else "Unit"
         c = dict(id="tcg-" + pid, set=setc, num=int(re.sub(r"\D", "", num) or 0), name=base, variant=tag,
                  type=typ, champ=bool(ref["champ"]) if ref else ttype == "Champion Unit",
                  sig=bool(ref["sig"]) if ref else ttype.startswith("Signature "),
-                 token=" // " in base, rarity=rar if rar in ("Common","Uncommon","Rare","Epic","Showcase","Promo") else "Promo",
+                 token=" // " in base or ttype == "Token", rarity=rar if rar in ("Common","Uncommon","Rare","Epic","Showcase","Promo") else "Promo",
                  domains=[d for d in doms.split(";") if d and d != "None"], tcg=pid)
         if num.strip(): c["cn"] = num.strip()  # collector number as printed ("015", "R04b", "110a", "190*"): shown and searched on the site
         cards[c["id"]] = c
