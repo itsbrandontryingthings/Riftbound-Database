@@ -2393,6 +2393,7 @@ function scDbg(r){
   const n = sc.dbg.length + 1, ai = sc.ai, t = ((Date.now() - (sc.camAt || Date.now())) / 1000).toFixed(1);
   let txt = `#${n} ${t}s ${sc.gateWhy || "read"}`;
   if (ai) txt += ` · best ${esc(ai.name || ai.key)} ${ai.sim.toFixed(2)} (lead ${ai.gap.toFixed(2)} over ${esc(ai.otherName || "?")})`;
+  if (sc.txtWhy) txt += ` · ${esc(sc.txtWhy)}`;
   if (r) txt += r.c ? (r.sure ? ` → <span class="shown">${esc(r.c.name)}</span>` : ` → maybe ${esc(r.c.name)} (needs a 2nd look)`) : " → no card";
   else if (ai) txt += " → not sure yet";
   sc.dbg.push({img: scDbgCan.toDataURL("image/jpeg", 0.6), txt, cam: `camera ${v.videoWidth}×${v.videoHeight} · picture read ${scCan.width}×${scCan.height}`});
@@ -2431,7 +2432,7 @@ function scGate(){
   const move = scDiff(g, prev), sharp = scSharp(g);
   sc.sharpMax = Math.max(sharp, (sc.sharpMax || 0) * 0.97);
   sc.gate = {move, sharp, max: sc.sharpMax};
-  if (move > SC_MOVE) sc.buf = [];                          // a new scene: start the average again
+  if (move > SC_MOVE){ sc.buf = []; sc.txtMemo = null; sc.txtTries = 0; }                          // a new scene: start the average again
   sc.gateWhy = move > SC_MOVE ? "moving" : sharp < sc.sharpMax * SC_SHARP ? "blurry" : "read";
   if ((move > SC_MOVE || sharp < sc.sharpMax * SC_SHARP) && ++sc.skips < SC_SKIPMAX){
     if (!sc.card && sc.skips >= 3) scMsg("Hold the card still…");
@@ -2450,15 +2451,23 @@ async function scSteady(){
   const one = scBest(v);
   if (one.sim < SC_MIN){ sc.buf = []; return {c: null, sure: false}; }
   if (one.card && one.card.type === "Battlefield") return {c: await scFind(), sure: false};
-  if (one.sim >= SC_SURE && one.gap >= SC_GAP_SURE) return {c: one.card, sure: true};
-  if (sc.buf.length >= 2){
+  let pic = null, cand = one;                                // pic = the picture's answer, if it has one
+  if (one.sim >= SC_SURE && one.gap >= SC_GAP_SURE) pic = one;
+  else if (sc.buf.length >= 2){
     const d = v.length, avg = new Float32Array(d);
     for (const b of sc.buf) for (let j = 0; j < d; j++) avg[j] += b.v[j];
     let n = 0; for (let j = 0; j < d; j++) n += avg[j] * avg[j]; n = Math.sqrt(n) || 1;
     for (let j = 0; j < d; j++) avg[j] /= n;
-    const r = scBest(avg);
-    if (r.sim >= SC_OK && r.gap >= SC_GAP && r.card) return {c: r.card, sure: true};
-    if (r.sim < SC_MIN && sc.buf.length >= 3) return {c: null, sure: false};
+    const r = scBest(avg); cand = r;
+    if (r.sim >= SC_OK && r.gap >= SC_GAP && r.card) pic = r;
+    else if (r.sim < SC_MIN && sc.buf.length >= 3) return {c: null, sure: false};
+  }
+  if (pic && pic.sim >= SC_TRUST && pic.gap >= SC_TRUST_GAP){ sc.txtWhy = "picture very sure"; return {c: pic.card, sure: true}; }
+  if (pic || sc.buf.length >= 2){                           // check the name and collector number
+    const t = await scText(cand.top, false);
+    if (sc.paused || !$("sc-dlg").open) return null;
+    if (t) return {c: t.c, sure: true};
+    if (pic && (pic.gap >= SC_GAP_SURE || (sc.txtTries || 0) >= 3)){ sc.txtWhy += ", picture alone"; return {c: pic.card, sure: true}; }
   }
   if (!sc.card) scMsg("Hold still… checking which card this is.");
   return null;
@@ -2501,10 +2510,49 @@ function scBest(v){
   const nm = a.nameOf[bi]; let other = -2;
   for (let i = 0; i < K; i++) if (sims[i] > other && a.nameOf[i] !== nm) other = sims[i];
   let oi = -1; for (let i = 0; i < K; i++) if (sims[i] === other && a.nameOf[i] !== nm){ oi = i; break; }
-  sc.ai = {key: a.keys[bi], sim: best, gap: best - other, other, otherName: oi >= 0 ? a.nameOf[oi] : "", name: nm};
+  const tb = {}; for (let i = 0; i < K; i++) if (sims[i] >= best - SC_SHORT){ const k = a.nameOf[i]; if (!(tb[k] >= sims[i])) tb[k] = sims[i]; }
+  const top = Object.entries(tb).sort((x, y) => y[1] - x[1]).slice(0, 12).map(([k, s]) => ({k, sim: s}));
+  sc.ai = {key: a.keys[bi], sim: best, gap: best - other, other, otherName: oi >= 0 ? a.nameOf[oi] : "", name: nm, top};
   const pool = [];
   sims.forEach((s, i) => { if (s >= best - SC_SAME && a.nameOf[i] === nm) pool.push(...(a.by[a.keys[i]] || [])); });
-  return {sim: best, gap: best - other, card: pool.length ? scPrint(pool) : null};
+  return {sim: best, gap: best - other, card: pool.length ? scPrint(pool) : null, top};
+}
+// ---- the card's text must agree with the picture (patch_scan_text)
+const SC_TRUST = 0.62, SC_TRUST_GAP = 0.15, SC_SHORT = 0.15;
+function scAgree(d, top, strict){
+  const words = [];
+  for (const x of d.words || []){
+    if (x.confidence < 25) continue;
+    for (const w of norm(x.text).replace(/[^a-z0-9' ]/g, " ").split(" ")){ const k = scKey(w); if (k.length >= 2) words.push({w: k, h: x.bbox.y1 - x.bbox.y0}); }
+  }
+  const names = new Set(top.map(t => t.k)), R = scRead(words);
+  for (const cl of scCol(d.text || "")){ const c = cl.cards.find(c => names.has(norm(c.name))); if (c) return {c, why: "number " + scLabel(c)}; }
+  const hit = R.list.find(x => names.has(x.k));
+  if (hit) return {c: scPrint(groups[hit.k]), why: "name"};
+  const rn = scRune(d); if (rn && rn.c && names.has(norm(rn.c.name))) return {c: rn.c, why: "rune"};
+  if (!strict){ const m = scMatch(d); if (m && m.sure && m.c){ return {c: m.c, why: "text only"}; } }
+  return null;
+}
+// reads the card's text (up to SC_LOOKS looks) and returns {c, why} when it agrees with the picture's shortlist, else null
+async function scText(top, strict){
+  if (!top || !top.length) return null;
+  const memo = sc.txtMemo, now = Date.now();
+  if (memo && (memo.r ? top.some(t => t.k === norm(memo.r.c.name)) : memo.k === top[0].k && now - memo.t < 1500)){ sc.txtWhy = memo.why; return memo.r; }
+  let w; try { w = await scLoad(); } catch(e){ sc.txtWhy = "text reader didn't load"; return null; }
+  sc.reading = (sc.reading || 0) + 1; sc.txtTries = (sc.txtTries || 0) + 1;
+  let all = {text: "", words: []}, r = null;
+  try {
+    for (const [i, [tm, flip]] of SC_LOOKS.entries()){
+      if (i && sc.paused && !sc.photo) break;
+      if (sc.tm !== tm){ await w.setParameters({thresholding_method: tm}); sc.tm = tm; }
+      const d = (await w.recognize(flip ? scFlipped() : scCan)).data; sc.reads = (sc.reads || 0) + 1;
+      all = {text: all.text + "\n" + d.text, words: [...all.words, ...(d.words || [])]};
+      r = scAgree(all, top, strict); if (r) break;
+    }
+  } finally { sc.reading--; scRecycle(!$("sc-dlg").open); }
+  sc.txtWhy = r ? "text: " + r.why + " → " + r.c.name : "text unreadable";
+  sc.txtMemo = {k: top[0].k, r, t: Date.now(), why: sc.txtWhy};
+  return r;
 }
 async function scAIMatch(src){
   const r = scBest(await scVec(src));
@@ -2516,6 +2564,10 @@ async function scFind(){
     try { c = await scAIMatch(scCan); }
     catch(e){ sc.noAI = true; console.warn("Picture recognition isn't available here; reading the card's text instead.", e); }
     if (!sc.noAI){
+      if (!sc.wide && !(c && c.type === "Battlefield") && sc.ai.sim >= 0.3 && !(sc.ai.sim >= SC_TRUST && sc.ai.gap >= SC_TRUST_GAP)){
+        sc.txtMemo = null; const t = await scText(sc.ai.top, !c);   // no card by picture: only a shortlisted one may come from the text
+        if (t) return t.c;
+      }
       if (sc.ai.sim >= SC_SURE || sc.ai.sim < 0.4) return c;
       if (!sc.wide && !(c && c.type === "Battlefield")) return c;
       try { const t = await scLook(await scLoad()); if (t && /^look \d+$/.test(sc.how || "")) return t; } catch(e){}
@@ -2690,7 +2742,7 @@ async function scTick(){
   sc.busy = true;
   try {
     scGrab(v);
-    sc.ai = null; sc.gateWhy = ""; const r = await scSteady(); scDbg(r);
+    sc.ai = null; sc.gateWhy = ""; sc.txtWhy = ""; const r = await scSteady(); scDbg(r);
     if (sc.paused || !$("sc-dlg").open) return;
     if (r){ if (r.sure && r.c) sc.run = {k: norm(r.c.name)}; scSaw(r.c); }
   } catch(e){ scMsg("The card reader couldn't load. Check your internet connection, then close the scanner and try again."); return; }
@@ -2719,7 +2771,7 @@ function scOpen(){
   const d = $("sc-dlg"); if (!d.open){ try { d.showModal(); } catch(e){ d.setAttribute("open", ""); } }
   sc.paused = false; sc.skip = ""; sc.inView = ""; sc.card = null; sc.empty = 0; sc.addN = 0; $("sc-res").hidden = true; $("sc-add").textContent = "＋ Add to Collection"; $("sc-frame").classList.remove("hit"); scSize();
   scMsg("Getting the card reader ready… (the first time downloads about 30 MB, then it's saved on your phone)");
-  scAILoad().catch(() => { sc.noAI = true; return scLoad(); }).then(() => { if (!sc.paused && !sc.card && sc.stream) scMsg(scLooking()); }).catch(() => scMsg("The card reader couldn't load. Check your internet connection, then close the scanner and try again."));
+  scAILoad().then(() => { scLoad().catch(() => {}); }, () => { sc.noAI = true; return scLoad(); }).then(() => { if (!sc.paused && !sc.card && sc.stream) scMsg(scLooking()); }).catch(() => scMsg("The card reader couldn't load. Check your internet connection, then close the scanner and try again."));
   scCamera();
 }
 // scanning never stops: a card that comes into view is shown (and added, with Auto-add on); the same card staying in
@@ -2822,7 +2874,7 @@ $("sc-snap").addEventListener("click", async () => {
 });
 $("sc-file").addEventListener("change", async e => {
   const f = e.target.files[0]; e.target.value = ""; if (!f) return;
-  sc.paused = true; sc.photo = true; clearTimeout(sc.t); scMsg("Reading the photo…");
+  sc.paused = true; sc.photo = true; sc.txtWhy = ""; clearTimeout(sc.t); scMsg("Reading the photo…");
   try {
     const url = URL.createObjectURL(f), img = new Image();
     await new Promise((ok, no) => { img.onload = ok; img.onerror = no; img.src = url; });
