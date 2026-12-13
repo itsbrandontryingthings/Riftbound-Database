@@ -71,7 +71,7 @@ async def main():
                 elif c["type"] == "Rune": ru_ok += bool(nm); ru_pr += bool(pr)
                 else: name_ok += bool(nm); print_ok += bool(pr)
                 ai = await pg.evaluate("() => rbScan.ai ? [rbScan.ai.sim, rbScan.ai.gap] : null"); sims.append((bool(nm), ai[0] if ai else None))
-                print(f"{'OK ' if pr else 'name' if nm else 'MISS'}  {c['id']:<16} {c['name'][:34]:<34} -> {got or '(nothing)'}  {ms} ms" + (f"  match {ai[0]:.2f}" if ai else ""))
+                print(f"{'OK ' if pr else 'name' if nm else 'MISS'}  {c['id']:<16} {c['name'][:34]:<34} -> {got or '(nothing)'}  {ms} ms" + (f"  match {ai[0]:.2f} gap {ai[1]:.2f}" if ai else ""))
                 if gc and await pg.is_visible("#sc-skip"): await pg.click("#sc-skip")
             # photos with no card in them must find nothing
             empty_ok = 0
