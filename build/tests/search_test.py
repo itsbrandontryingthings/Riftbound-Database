@@ -34,6 +34,32 @@ async def main():
                 got = await names("#list .card .name, #list .card .tname"); ok = want in got
                 print(f"Collection   {'OK  ' if ok else 'MISS'} {typed!r:22} -> {await pg.text_content('#count')}{'' if ok else ' ' + str(got[:3])}")
                 if not ok: bad.append(("collection", typed))
+            # set code + collector number, typed the many ways people write it
+            import json as _j, re as _r
+            _C = _j.loads(_r.search(r"RB_CARDS\s*=\s*(\[.*\])", open(os.path.join(ROOT, "cards.js"), encoding="utf-8").read(), _r.S).group(1).rstrip(";"))
+            nm = lambda i: next(c["name"] for c in _C if c["id"] == i)
+            rad15 = next(c["name"] for c in _C if c["set"] == "RAD" and c["num"] == 15 and not c.get("variant"))
+            CODES = [("OGN 001", nm("ogn-001-298")), ("ogn001", nm("ogn-001-298")), ("OGN-1", nm("ogn-001-298")),
+                     ("ven 039/166", nm("ven-039-166")), ("VEN R02", nm("ven-r02")), ("RAD 015", rad15), ("rad 15", rad15)]
+            for typed, want in CODES:
+                await pg.fill("#q", typed); await pg.wait_for_timeout(350)
+                got = await names("#list .card .name, #list .card .tname"); ok = want in got and len(got) <= 4
+                print(f"Code search  {'OK  ' if ok else 'MISS'} {typed!r:22} -> {await pg.text_content('#count')} {got[:3]}")
+                if not ok: bad.append(("code", typed))
+            await pg.fill("#q", "RAD"); await pg.wait_for_timeout(350)
+            subs = await pg.evaluate("[...document.querySelectorAll('#list .card')].slice(0, 40).map(e => e.textContent)")
+            n = int(_r.sub(r"\D", "", await pg.text_content("#count")) or 0)
+            ok = n >= 246 and not any(_r.search(r"RAD\s*7\d{5}", s) for s in subs) and all(_r.search(r"RAD\s*[A-Z]{0,2}\d", s) for s in subs[:30])
+            print(f"Code search  {'OK  ' if ok else 'WRONG'} 'RAD' shows Radiance with printed numbers -> {await pg.text_content('#count')}")
+            if not ok: bad.append(("code", "RAD"))
+            await pg.click("#t-packs")
+            if await pg.query_selector("#qa-q"):
+                await pg.fill("#qa-q", "OGN 001"); await pg.wait_for_timeout(350)
+                sug = await pg.evaluate("document.querySelector('#qa-sug') ? document.querySelector('#qa-sug').textContent : document.body.textContent")
+                ok = nm("ogn-001-298") in sug; print(f"Open Packs   {'OK  ' if ok else 'MISS'} 'OGN 001'")
+                if not ok: bad.append(("packs code", "OGN 001"))
+                await pg.fill("#qa-q", "")
+            await pg.click("#t-collection")
             await pg.fill("#q", "deathknell"); await pg.wait_for_timeout(350); print("Collection   rules text 'deathknell' ->", await pg.text_content("#count"))
             await pg.fill("#q", "")
             # Ability text: only what cards do, as a phrase; commas = several; symbols as words. Counts checked against Python.
@@ -56,7 +82,7 @@ async def main():
                 if not ok: bad.append(("ability", typed))
             found = await names("#list .card .name, #list .card .tname"); print("  'recall' finds e.g.", found[:3])
             await pg.click("#freset"); await pg.wait_for_timeout(300)
-            ok = await pg.input_value("#ab") == "" and "1,7" in (await pg.text_content("#count"))
+            ok = await pg.input_value("#ab") == "" and f"{len(CARDS):,}" in (await pg.text_content("#count"))
             print(f"Ability text {'OK  ' if ok else 'WRONG'} Reset filters clears it -> {await pg.text_content('#count')}")
             if not ok: bad.append(("ability", "reset"))
             await pg.click("#t-packs")

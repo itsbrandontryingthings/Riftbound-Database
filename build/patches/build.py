@@ -24,6 +24,12 @@ SETS = [  # code, name, release
     ("OPP", "Organized Play Promos", "2025-10-31"),
     ("PR", "Promotional Cards", "2025-10-31"),
     ("JDG", "Judge Promos", "2025-12-01"),
+    # TCGplayer-only bundles and promo sets (rows in tcg/extras.txt)
+    ("GRFT", "Gift of the Rift Bundle", "2026-12-04"),
+    ("KDA", "K/DA Couture Collection", "2026-11-11"),
+    ("T1", "T1 Worlds Champion Bundles", "2026-08-01"),
+    ("RWB", "Worlds Bundle 2025", "2025-10-28"),
+    ("SGN", "Secret Garden", "2025-07-30"),
 ]
 SET_ORDER = {c: i for i, (c, _, _) in enumerate(SETS)}
 TAGS = ["Alternate Art", "Overnumbered", "Signature", "Metal", "Starter",
@@ -189,6 +195,7 @@ def add_extras(cards, tcg_dir):
                  sig=bool(ref["sig"]) if ref else ttype.startswith("Signature "),
                  token=" // " in base, rarity=rar if rar in ("Common","Uncommon","Rare","Epic","Showcase","Promo") else "Promo",
                  domains=[d for d in doms.split(";") if d and d != "None"], tcg=pid)
+        if num.strip(): c["cn"] = num.strip()  # collector number as printed ("015", "R04b", "110a", "190*"): shown and searched on the site
         cards[c["id"]] = c
 
 def load_sets(tcg_dir):

@@ -5,6 +5,7 @@ Wish List's menus work the same. Run: python3 build/tests/multi_test.py   (needs
 import asyncio, os, re, subprocess, sys, time
 from playwright.async_api import async_playwright
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
+TOTAL = open(os.path.join(ROOT, "cards.js"), encoding="utf-8").read().count('"id":')   # every printing
 PH = os.path.join(HERE, "ph.png")
 if not os.path.exists(PH):
     from PIL import Image; Image.new("RGB", (744, 1039), (60, 70, 110)).save(PH)
@@ -53,7 +54,7 @@ async def main():
                 await pick("#type", ["Champion Unit", "Regular Unit"]); await pick("#cset", ["Radiance", "Vendetta"])
                 await pg.click("#freset"); await pg.wait_for_timeout(300)
                 labels = [(await pg.locator(f".msel:has({s}) .msel-b").text_content()).strip() for s in ("#type", "#cset")]
-                ok = num(await count()) == 1739 and labels == ["All types", "All sets"]
+                ok = num(await count()) == TOTAL and labels == ["All types", "All sets"]
                 print(f"{size:7} {'OK  ' if ok else 'WRONG'} Reset filters -> {await count()} {labels}")
                 if not ok: bad.append((size, "reset"))
                 # Wish List

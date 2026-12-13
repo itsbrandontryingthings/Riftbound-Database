@@ -1125,7 +1125,7 @@ window.NY_SEASON = (() => {
 
   <div class="filters">
     <div class="frow">
-      <input class="search" id="q" type="search" placeholder="Search name, keyword or ability, e.g. Jinx, Deathknell, draw" aria-label="Search cards" autocomplete="off">
+      <input class="search" id="q" type="search" placeholder="Search name, keyword, ability or set + number, e.g. Jinx, draw, OGN 001" aria-label="Search cards" autocomplete="off">
       <button class="btn ftoggle" id="ftoggle" aria-expanded="false" aria-controls="fpanel">Filters<span class="fcount" id="fcount"></span></button>
       <button class="btn fquick" id="fquick" type="button" hidden aria-label="Reset filters">✕ Reset</button>
       <div class="seg showseg" role="group" aria-label="Which cards to show">
@@ -1273,7 +1273,7 @@ window.NY_SEASON = (() => {
     <div id="wish-head"></div>
     <div class="panel sh-filt" id="wlf-p" role="search" aria-label="Filter your wish list">
       <div class="frow">
-        <input class="search" id="wlf-q" type="search" placeholder="Search name, keyword or ability, e.g. Jinx, draw" aria-label="Search your wish list" autocomplete="off">
+        <input class="search" id="wlf-q" type="search" placeholder="Search name, ability or set + number, e.g. Jinx, OGN 001" aria-label="Search your wish list" autocomplete="off">
         <input class="search" id="wlf-ab" type="search" placeholder="Ability text, e.g. draw 2" aria-label="Ability text: search what cards do" autocomplete="off">
         <select id="wlf-set" aria-label="Set"><option value="">All sets</option></select>
         <select id="wlf-dom" aria-label="Domain"><option value="">All domains</option></select>
@@ -1695,7 +1695,7 @@ function matches(c, ignoreSet){
   if (st.tg && !(txOf(c) && many(st.tg).some(g => txOf(c).tags.includes(g)))) return false;
   if (st.doms.size && ![...st.doms].every(d => c.domains.includes(d))) return false;
   if (st.banned && !c.ban) return false;
-  if (st.q && !hasWords(c.name + " " + c.id + " " + findOf(c), st.q)) return false;
+  if (st.q && !findHit(c, st.q, c.name + " " + c.id + " " + findOf(c))) return false;
   if (!rngOK(c, "c")) return false;
   const n = counts[c.id]||0;
   if (st.show==="have" && !n) return false;
@@ -1751,7 +1751,7 @@ let lbToken = 0;
 function openCard(c){
   if (!c) return;
   $("lb-name").textContent = c.name;
-  const code = c.set + " " + c.id.split("-").slice(1).join("-").replace(/-\d+$/,"").replace("~metal","").toUpperCase();
+  const code = c.set + " " + cardNum(c);
   $("lb-sub").innerHTML = `<span>${esc(code)}</span><span class="r-${c.rarity}">${c.rarity}</span>${c.variant?`<span class="pill var">${esc(c.variant)}</span>`:""}${banPill(c)}`;
   // show the small picture (usually already loaded) at once, then swap in the full-size one;
   // a newer click wins, so an earlier card's picture can never flash up
@@ -1857,7 +1857,7 @@ function banPill(c){
 }
 function cardHTML(c){
   const n = counts[c.id]||0;
-  const num = c.id.split("-").slice(1).join("-").replace(/-\d+$/,"").replace("~metal","").toUpperCase();
+  const num = cardNum(c);
   const link = c.tcg ? `https://www.tcgplayer.com/product/${c.tcg}` : `https://www.tcgplayer.com/search/riftbound-league-of-legends-trading-card-game/product?q=${encodeURIComponent(c.name)}`;
   const dots = c.domains.map(d => `<span class="dot" title="${d}" style="background:var(--${d.toLowerCase()})"></span>`).join("");
   const kind = c.type + (c.champ ? " · Champion" : "") + (c.sig ? " · Signature" : "") + (c.token ? " · Token" : "");
@@ -2283,7 +2283,36 @@ const groups = {};               // normalized card name -> every printing of it
 for (const c of CARDS) if (!c.token) (groups[norm(c.name)] ||= []).push(c);
 const ownedOf = key => (groups[key]||[]).reduce((a,c) => a + (counts[c.id]||0), 0);
 const cheapestOf = key => { const p = (groups[key]||[]).filter(c => c.price != null).sort((a,b) => a.price - b.price); return p[0] || null; };
-const codeOf = c => c.set + " " + c.id.split("-").slice(1).join("-").replace(/-\d+$/,"").replace("~metal","").toUpperCase();
+const codeOf = c => c.set + " " + cardNum(c);
+function cardNum(c){
+  return c.id.startsWith("tcg-") ? String(c.cn || String(c.num).padStart(3, "0")).toUpperCase()
+    : c.id.split("-").slice(1).join("-").replace(/-\d+$/,"").replace("~metal","").toUpperCase();
+}
+// search by set code + number: "OGN 001", "ogn001", "OGN-1", "VEN 039/166", "VEN R02", "RAD"
+function cardCodes(c){
+  if (c._codes) return c._codes;
+  const s = c.set.toLowerCase(), pad = String(c.num).padStart(3, "0"), sq = x => fz(x).replace(/ /g, "");
+  // [code, may a half typed number match its start]
+  const out = [[s + pad, true], [s + c.num, false], [sq(codeOf(c)), true]];
+  if (c.cn) out.push([s + sq(c.cn), true]);
+  return (c._codes = out);
+}
+function codeHit(c, q){
+  const t = fz(String(q || "").replace(/\/\s*\d+\s*$/, "")).replace(/ /g, "");  // "039/166" -> "039"
+  const s = c.set.toLowerCase();
+  if (!t || !t.startsWith(s)) return false;
+  if (t === s) return true;
+  // a half typed number only widens when it starts with 0 or a letter ("OGN 00", "VEN R0"); "OGN 1" means OGN 001, not 1xx
+  const part = /^[a-z0]/.test(t.slice(s.length));
+  return cardCodes(c).some(([k, pre]) => k === t || (pre && part && k.startsWith(t)));
+}
+// a set code followed by a number ("OGN 1", "ven r02", "RAD 015"): search by code only, not names or ids
+const CODE_SETS = (META.sets || []).map(s => s.code.toLowerCase()).sort((a, b) => b.length - a.length);
+function isCodeQ(q){
+  const t = fz(String(q || "").replace(/\/\s*\d+\s*$/, "")).replace(/ /g, "");
+  return CODE_SETS.some(s => t.startsWith(s) && /^[a-z]{0,2}\d+[a-z]?$/.test(t.slice(s.length)));
+}
+const findHit = (c, q, hay) => isCodeQ(q) ? codeHit(c, q) : hasWords(hay, q) || codeHit(c, q);
 
 function adjust(id, d){
   if (shc && shcWho) return shcAdjustAs(id, d);
@@ -2335,7 +2364,7 @@ function suggest(){
   const q = norm($("qa-q").value), set = $("qa-set").value;
   if (!q){ sug = []; } else {
     const words = q.split(" ");
-    sug = CARDS.filter(c => (!set || c.set === set) && hasWords(c.name, words.join(" ")))
+    sug = CARDS.filter(c => (!set || c.set === set) && findHit(c, words.join(" "), c.name))
       .map(c => ({c, s: (norm(c.name).startsWith(q) ? 0 : 10) + (c.variant ? 3 : 0) + (c.token ? 6 : 0) + (["OPP","PR","JDG"].includes(c.set) ? 2 : 0) + (META.sets.findIndex(x => x.code === c.set) * 0.1)}))
       .sort((a,b) => a.s - b.s || a.c.name.localeCompare(b.c.name)).slice(0, 8).map(x => x.c);
   }
@@ -3139,7 +3168,7 @@ function wlfOn(){ return !!(wlf.q || wlf.ab || wlf.set || wlf.dom || wlf.type ||
 function wlfMatch(id){
   const c = byId[id], n = counts[id] || 0;
   if (!rngOK(c, "w")) return false;
-  if (wlf.q && !hasWords(c.name + " " + c.id + " " + findOf(c), wlf.q)) return false;
+  if (wlf.q && !findHit(c, wlf.q, c.name + " " + c.id + " " + findOf(c))) return false;
   if (wlf.ab && !abOK(c, wlf.ab)) return false;
   return (!wlf.set || many(wlf.set).includes(c.set)) && many(wlf.dom).every(d => c.domains.includes(d)) && (!wlf.type || many(wlf.type).includes(c.type)) && (!wlf.rar || many(wlf.rar).includes(c.rarity)) && (wlf.own !== "have" || n > 0) && (wlf.own !== "need" || !n);
 }
@@ -3180,7 +3209,7 @@ function wlSuggest(){
   if (!q) wlSug = [];
   else {
     const words = q.split(" ");
-    wlSug = CARDS.filter(c => hasWords(c.name, words.join(" ")))
+    wlSug = CARDS.filter(c => findHit(c, words.join(" "), c.name))
       .map(c => ({c, s: (norm(c.name) === q ? -5 : 0) + (norm(c.name).startsWith(q) ? 0 : 10) + (c.variant ? 3 : 0) + (c.token ? 6 : 0) + (["OPP","PR","JDG"].includes(c.set) ? 2 : 0) + META.sets.findIndex(x => x.code === c.set) * 0.1}))
       .sort((a, b) => a.s - b.s || a.c.name.localeCompare(b.c.name)).slice(0, 8).map(x => x.c);
   }
@@ -3684,7 +3713,7 @@ function tradeSuggest(input){
   if (!q) S.tsug = [];
   else {
     const words = q.split(" ");
-    S.tsug = CARDS.filter(c => !c.token && hasWords(c.name, words.join(" ")))
+    S.tsug = CARDS.filter(c => !c.token && findHit(c, words.join(" "), c.name))
       .map(c => ({c, s: (input.dataset.of === "wq" ? (counts[c.id] ? 20 : 0) : (counts[c.id] ? -20 : 0)) + (norm(c.name) === q ? -5 : 0) + (norm(c.name).startsWith(q) ? 0 : 10) + (c.variant ? 3 : 0) + META.sets.findIndex(x => x.code === c.set) * 0.1}))
       .sort((a, b) => a.s - b.s || a.c.name.localeCompare(b.c.name)).slice(0, 8).map(x => x.c);
   }
@@ -3813,7 +3842,7 @@ function shSuggest(){
   if (!q) shSug = [];
   else {
     const words = q.split(" ");
-    shSug = CARDS.filter(c => hasWords(c.name, words.join(" ")))
+    shSug = CARDS.filter(c => findHit(c, words.join(" "), c.name))
       .map(c => ({c, s: (norm(c.name) === q ? -5 : 0) + (norm(c.name).startsWith(q) ? 0 : 10) + (c.variant ? 3 : 0) + (c.token ? 6 : 0) + (["OPP","PR","JDG"].includes(c.set) ? 2 : 0) + META.sets.findIndex(x => x.code === c.set) * 0.1}))
       .sort((a, b) => a.s - b.s || a.c.name.localeCompare(b.c.name)).slice(0, 8).map(x => x.c);
   }

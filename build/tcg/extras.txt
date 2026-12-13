@@ -419,3 +419,78 @@ RAD|724659|Kayn - Unleashed (Heartsteel Signature)|182*|Showcase|Chaos|Champion 
 RAD|724662|Yone - Blademaster (Heartsteel Signature)|181*|Showcase|Body|Champion Unit
 RAD|724663|Sett - Kingpin (Heartsteel Signature)|183*|Showcase|Order|Champion Unit
 RAD|724664|Aphelios - Exalted (Heartsteel Signature)|179*|Showcase|Calm|Champion Unit
+# Added 2026-12-13 from TCGplayer: promos, bundles (T1, K/DA, Gift of the Rift, Worlds 2025, Secret Garden), RAD tokens and alt runes
+GRFT|737987|Body Rune (Gift of the Rift)|R04c|Showcase|Body|Rune
+GRFT|737988|Calm Rune (Gift of the Rift)|R02c|Showcase|Calm|Rune
+GRFT|737989|Fury Rune (Gift of the Rift)|R01c|Showcase|Fury|Rune
+GRFT|737990|Mind Rune (Gift of the Rift)|R03c|Showcase|Mind|Rune
+GRFT|737991|Chaos Rune (Gift of the Rift)|R05c|Showcase|Chaos|Rune
+GRFT|737992|Order Rune (Gift of the Rift)|R06c|Showcase|Order|Rune
+KDA|732651|Ahri, Nine-Tailed Fox (K/DA)|001*|Showcase|Calm;Mind|Legend
+KDA|732652|Kai'Sa, Daughter of the Void (K/DA)|003*|Showcase|Fury;Mind|Legend
+KDA|732653|Evelynn - Agony's Embrace (K/DA)|002*|Showcase|Body;Chaos|Legend
+KDA|732654|Akali, Rogue Assassin (K/DA)|004*|Showcase|Fury;Calm|Legend
+KDA|732655|Packed Amphitheater (K/DA)|005*|Showcase||Battlefield
+RAD|728142|Bomb // Gold|T02|Common||
+RAD|728162|Bird // Bomb|T01|Common||
+RAD|728167|Buff // Recruit|T03|Common||
+RAD|728168|Empowered // Recruit|T04|Common||
+RAD|728169|Gold // Mech|T05|Common||
+RAD|729796|Mech // Recruit|T06|Common||
+RAD|732643|Body Rune (Alternate Art 2)|R04b|Showcase|Body|Rune
+RAD|732644|Chaos Rune (Alternate Art 2)|R05b|Showcase|Chaos|Rune
+RAD|732645|Order Rune (Alternate Art 2)|R06b|Showcase|Order|Rune
+RAD|732646|Mind Rune (Alternate Art 2)|R03b|Showcase|Mind|Rune
+RAD|732647|Calm Rune (Alternate Art 2)|R02b|Showcase|Calm|Rune
+RAD|732648|Fury Rune (Alternate Art 2)|R01b|Showcase|Fury|Rune
+T1|716010|Ambessa, The Wolf (T1 Player)|001|Showcase|Body|Champion Unit
+T1|716012|Ambessa, The Wolf (T1 Signature)|001|Showcase|Body|Champion Unit
+T1|716013|Ambessa, The Wolf (T1 Signature Serial Numbered)|001|Showcase|Body|Champion Unit
+T1|716015|Xin Zhao, Vigilant (T1 Player)|002|Showcase|Order|Champion Unit
+T1|716016|Xin Zhao, Vigilant (T1 Signature)|002|Showcase|Order|Champion Unit
+T1|716018|Xin Zhao, Vigilant (T1 Signature Serial Numbered)|002|Showcase|Order|Champion Unit
+T1|716020|Galio, Indefatigable (T1 Player)|003|Showcase|Order|Unit
+T1|716021|Galio, Indefatigable (T1 Signature)|003|Showcase|Order|Unit
+T1|716022|Galio, Indefatigable (T1 Signature Serial Numbered)|003|Showcase|Order|Unit
+T1|716024|Miss Fortune, Buccaneer (T1 Player)|004|Showcase|Chaos|Champion Unit
+T1|716026|Miss Fortune, Buccaneer (T1 Signature)|004|Showcase|Chaos|Champion Unit
+T1|716028|Miss Fortune, Buccaneer (T1 Signature Serial Numbered)|004|Showcase|Chaos|Champion Unit
+T1|716034|Seraphine - Not Alone (T1 Player)|005|Showcase|Order|Champion Unit
+T1|716035|Seraphine - Not Alone (T1 Signature)|005|Showcase|Order|Champion Unit
+T1|716036|Seraphine - Not Alone (T1 Signature Serial Numbered)|005|Showcase|Order|Champion Unit
+OPP|726159|Banner of Conquest|002|Promo|Fury|Gear
+OPP|726160|War Scout|008|Promo|Fury|Unit
+OPP|726161|Shimmering Swimmer|014|Promo|Fury|Unit
+OPP|726162|Firebrand Raider|019|Promo|Fury|Unit
+OPP|726163|Iridescent Avian|027|Promo|Calm|Unit
+OPP|726164|Life from Stone|029|Promo|Calm|Spell
+OPP|726165|Watchful Curator|037|Promo|Calm|Unit
+OPP|726166|Hush|041|Promo||Spell
+OPP|726167|High Note|048|Promo|Mind|Spell
+OPP|726169|Trinket Peddler|054|Promo|Mind|Unit
+OPP|726179|Clanging Sentry|055|Promo|Mind|Unit
+OPP|726180|Spirit of the Forge|066|Promo|Mind|Unit
+OPP|726181|Hold 'Em|070|Promo|Body|Spell
+OPP|726183|Sneaky Zeebles|076|Promo|Body|Unit
+OPP|726184|Stalwart Goatherd|083|Promo|Body|Unit
+OPP|726186|Portable Portal|087|Promo|Body|Gear
+OPP|726187|Explosimian|094|Promo|Chaos|Unit
+OPP|726188|Satchel Charge|096|Promo|Chaos|Spell
+OPP|726189|Reckless Innovator|105|Promo|Chaos|Unit
+OPP|726190|Bedeviling Stranger|107|Promo|Chaos|Unit
+OPP|726191|Hunting Dog|119|Promo|Order|Unit
+OPP|726192|Party Crasher|122|Promo|Order|Unit
+OPP|726193|Rousing Display|127|Promo|Order|Spell
+OPP|726194|Battlefield Armorer|130|Promo|Order|Unit
+OPP|735446|Akali - Brash (Champion)|015|Promo|Fury|Champion Unit
+OPP|735907|Akali - Brash (Top 8)|015|Promo|Fury|Champion Unit
+PR|724468|Heimerdinger - Academy Instructor|132|Promo|Order|Champion Unit
+PR|726827|Lulu - Whimsical|110a|Promo|Chaos|Champion Unit
+PR|735152|Bomb // Gold (Full Art)|T02|Common||
+PR|737234|Akali, Rogue Assassin|139a|Promo|Fury;Calm|Legend
+RWB|722659|Bandle Tree (Oversized)|278a|Promo||Battlefield
+RWB|722660|Aspirant's Climb (Oversized)|276a|Promo||Battlefield
+RWB|722662|The Grand Plaza (Oversized)|293a|Promo||Battlefield
+SGN|710873|Ultrasoft Poro (Secret Garden)|003|Promo|Order|Unit
+SGN|710874|Lillia, Bashful Bloom (Secret Garden)|001|Promo|Calm;Mind|Legend
+SGN|710875|Ivern, Green Father (Secret Garden)|002|Promo|Calm;Order|Legend
