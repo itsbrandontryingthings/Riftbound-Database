@@ -79,12 +79,12 @@ change that wording too.
 
 ## Pending / known gaps
 
-- All SQL files have been run in Supabase as of Oct 14, 2026: `supabase_links.sql`, `supabase_offers.sql`,
+- `supabase_shared_collections.sql` was run in Supabase on Dec 12, 2026 ("Success"; checked: signed-out visitors get "permission denied" for the rb_shared_* functions and the tables).
+- All earlier SQL files have been run in Supabase as of Oct 14, 2026: `supabase_links.sql`, `supabase_offers.sql`,
   `supabase_offer_threads.sql`, `supabase_offer_revise.sql` (revise offers, delete messages) and
   `supabase_bad_words.sql` (stricter `rb_bad_words`). The site checks words the same way (`badWords` +
   `BAD_MORE`/`BAD_MASK` in patch_marketplace); keep both pattern sets the same. A new SQL file is
   something Brandon runs in Supabase → SQL Editor; note it here until Brandon confirms "Success".
-- **`supabase_shared_collections.sql` (Dec 12, 2026) has not been run yet.** Until it is, the 👥 Shared Collection button stays hidden (the site sees the functions are missing). Remove this note once Brandon confirms "Success".
 - **Radiance (RAD, released Oct 23, 2026) comes from TCGplayer for now**: Riftcodex hadn't added it at release, so its
   234 printings are rows in `build/tcg/extras.txt` (7th field = TCGplayer card type, so new cards get the right type and
   Champion/Signature flags), prices appended to `prices.txt`, photos in `tcg_photos.txt`, and `cards.js` was made with
