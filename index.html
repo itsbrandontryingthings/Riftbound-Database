@@ -409,6 +409,7 @@ button.thumb:hover{border-color:var(--muted)}
 .shcd .who{font-size:14px} .shcd .who b{color:var(--fg)}
 .shcd .msg{font-size:13.5px;min-height:1.2em} .shcd .msg.err{color:var(--fury)} .shcd .msg.ok{color:var(--ok)}
 .shcd .btns{display:flex;gap:8px;flex-wrap:wrap}
+#whose{max-width:100%}
 .note{font-size:13px;color:var(--muted);max-width:80ch}
 .note a{color:var(--accent)}
 @media (max-width:520px){
@@ -1129,6 +1130,7 @@ window.NY_SEASON = (() => {
         <button id="s-have" aria-pressed="false">I have</button>
         <button id="s-need" aria-pressed="false">Missing</button>
       </div>
+      <select id="whose" hidden aria-label="Whose cards"></select>
     </div>
     <div class="fpanel" id="fpanel">
     <div class="frow">
@@ -1697,7 +1699,8 @@ function matches(c, ignoreSet){
   return true;
 }
 
-function renderSummary(){
+function renderSummary(){ return shcAs(renderSummary0); }
+function renderSummary0(){
   const pool = CARDS.filter(c => (st.variants || !isVariant(c)) && (!st.only || isVariant(c)));
   const have = pool.filter(c => counts[c.id] > 0).length;
   const copies = CARDS.reduce((a,c) => a + (counts[c.id]||0), 0);
@@ -1766,7 +1769,8 @@ function flavHTML(f){
 }
 // ---- info sheet beside the enlarged card
 let lbCard = null;
-function renderInfo(c){
+function renderInfo(c){ return shcAs(() => renderInfo0(c)); }
+function renderInfo0(c){
   lbCard = c;
   const t = txOf(c) || {text:"", fl:"", tags:[], sup:"", art:""}, n = counts[c.id] || 0;
   $("lb-sub").innerHTML = esc(c.type + (t.sup ? " · " + t.sup : "") + (c.token ? " · Token" : ""));
@@ -1788,7 +1792,7 @@ function renderInfo(c){
       ${P && px ? `<div class="meta">Prices from ${esc(longDate(P.updated))} · updated daily</div>` : ""}
       <a class="ibuy" href="${tcgURL(c)}" target="_blank" rel="noopener">Listings &amp; Recent Sales on TCGplayer ↗</a></div>`;
   const mine = `<div class="ibox"><div class="ih"><span>My Collection</span></div>
-      <div class="iown"><span>You own <b id="lb-n">${n}</b></span><div class="step" role="group" aria-label="Copies of ${esc(c.name)}"><button data-lbadj="-1" aria-label="Remove one" ${n ? "" : "disabled"}>−</button><output>${n}</output><button data-lbadj="1" aria-label="Add one">+</button></div></div>
+      <div class="iown"><span>${shcOwnLbl()} <b id="lb-n">${n}</b></span><div class="step" role="group" aria-label="Copies of ${esc(c.name)}"><button data-lbadj="-1" aria-label="Remove one" ${n ? "" : "disabled"}>−</button><output>${n}</output><button data-lbadj="1" aria-label="Add one">+</button></div></div>
       ${wishBtn(c)}</div>`;
   $("lb-info").innerHTML = `
     ${legality ? `<div class="lgls">${legality}</div>` : ""}
@@ -2141,7 +2145,8 @@ document.addEventListener("click", e => {
   const id = b.dataset.shopadd; setShopN(id, shopN(id) + 1); shopToast(byId[id], shopN(id));
 }, true);
 let shown = [];
-function renderList(){
+function renderList(){ const w = $("whose"); if (w && w.value !== (shcWho || "")) w.value = shcWho || ""; return shcAs(renderList0); }
+function renderList0(){
   shown = CARDS.filter(c => matches(c));
   if (st.sort === "price") shown.sort((a,b) => (b.price ?? -1) - (a.price ?? -1));
   else if (st.sort === "value") shown.sort((a,b) => (counts[b.id]||0)*(b.price||0) - (counts[a.id]||0)*(a.price||0) || (b.price ?? -1) - (a.price ?? -1));
@@ -2198,10 +2203,11 @@ $("sets").addEventListener("click", e => { const b = e.target.closest(".setbtn")
 $("doms").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; if (b.dataset.ban){ st.banned = !st.banned; st.limit = PAGE; st.page = 0; syncControls(); render(); return; } const d = b.dataset.d; st.doms.has(d) ? st.doms.delete(d) : st.doms.add(d); st.limit = PAGE; st.page = 0; syncControls(); render(); });
 
 // ---- reset filters: search, set, domains, banned, type, rarity, keyword, tag, All/I have/Missing, alt arts
-function activeFilters(){ return (st.q ? 1 : 0) + (st.set ? 1 : 0) + st.doms.size + (st.banned ? 1 : 0) + (st.type ? 1 : 0) + (st.rarity ? 1 : 0) + (st.kw ? 1 : 0) + (st.tg ? 1 : 0) + (st.show !== "all" ? 1 : 0) + (st.variants ? 0 : 1) + (st.only ? 1 : 0) + (st.pchg ? 1 : 0) + (st.ab ? 1 : 0) + rngCount("c"); }
+function activeFilters(){ return (shcWho ? 1 : 0) + (st.q ? 1 : 0) + (st.set ? 1 : 0) + st.doms.size + (st.banned ? 1 : 0) + (st.type ? 1 : 0) + (st.rarity ? 1 : 0) + (st.kw ? 1 : 0) + (st.tg ? 1 : 0) + (st.show !== "all" ? 1 : 0) + (st.variants ? 0 : 1) + (st.only ? 1 : 0) + (st.pchg ? 1 : 0) + (st.ab ? 1 : 0) + rngCount("c"); }
 function syncReset(){ const n = activeFilters(), b = $("freset"); if (!b) return; b.disabled = !n; b.textContent = n ? `Reset filters (${n})` : "Reset filters"; const q = $("fquick"); if (q) q.hidden = !n; }
 $("fquick").addEventListener("click", () => $("freset").click());
 $("freset").addEventListener("click", () => {
+  shcWho = "";
   Object.assign(st, {q:"", set:"", doms:new Set(), banned:false, type:"", rarity:"", kw:"", tg:"", show:"all", variants:true, only:false, pchg:"", ab:"", sort: /^(gain|drop)/.test(st.sort || "") ? "set" : st.sort, limit:PAGE, page:0});
   rngReset("c"); syncControls(); render();
 });
@@ -2276,7 +2282,8 @@ const cheapestOf = key => { const p = (groups[key]||[]).filter(c => c.price != n
 const codeOf = c => c.set + " " + c.id.split("-").slice(1).join("-").replace(/-\d+$/,"").replace("~metal","").toUpperCase();
 
 function adjust(id, d){
-  const n = Math.max(0, (counts[id]||0) + d);
+  if (shc && shcWho) return shcAdjustAs(id, d);
+  const n = Math.max(0, (counts[id]||0) + d); shcLocal(id, n - (counts[id]||0));
   if (n) counts[id] = n; else delete counts[id];
   const row = document.querySelector(`#list .card[data-id="${CSS.escape(id)}"]`);
   if (row){ row.classList.toggle("got", n>0); row.querySelector('button[data-a="-1"]').parentElement.querySelector("output").textContent = n; row.querySelector('button[data-a="-1"]').disabled = !n; row.querySelector(".price").outerHTML = priceHTML(byId[id], n); }
@@ -4058,7 +4065,8 @@ async function connect(){
 const SB_URL = "https://unemhzpqaygxpdjmtvuh.supabase.co", SB_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVuZW1oenBxYXlneHBkam10dnVoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTE5MTU3NDUsImV4cCI6MjEwNzQ5MTc0NX0.ue0S-o1fLj2ZoP1v7zHmpwIXVbFPJlBI5eRT3njWpWo";
 let sb_onSignedIn = () => {};
 let noWishCol = false;
-let shc = null;   // the shared collection you're in: {id, name, code, members, base: server counts, priv: your own counts from before}
+var shc = null, shcWho = "";   // shcWho: whose cards Collection shows ("" everyone, a member id, "~" not sorted)
+// the shared collection you're in: {id, name, code, members, base: server counts, priv: your own counts from before}
 const cloudRow = me => Object.assign({ id: me.id, counts: shc ? shc.priv : counts, decks: customDecks, updated_at: new Date().toISOString() }, noWishCol ? {} : { wish });
 let sb = null, cloudUser = null, cloudReady = false, cloudTimer = null, cloudDirty = false;
 function cloudSave(){
@@ -4408,12 +4416,12 @@ const shcErr = e => { const m = String((e && e.message) || ""); return /that cod
   : /full/i.test(m) ? "That shared collection already has 6 people in it." : /already in/i.test(m) ? "You're already in a shared collection. Leave it first."
   : /name must/i.test(m) ? m.charAt(0).toUpperCase() + m.slice(1) + "." : "Couldn't reach the shared collection. Check your connection and try again."; };
 const shcTotal = c => Object.values(c).reduce((a, b) => a + b, 0);
-function shcRedraw(was){ LS.set("rb-counts", counts); if (JSON.stringify(counts) !== was) render(); }
+function shcRedraw(was){ LS.set("rb-counts", counts); if (shcWho || JSON.stringify(counts) !== was) render(); }
 // take the server's counts, keeping any change made here that hasn't been sent yet
 function shcApply(state){
   if (!state){ if (shc){ shc = null; shcShow(); cloudLoad(); } else shcShow(); return; }   // left on another device: back to your own cards
   const pending = shc ? shcDiff(counts, shc.base) : {}, was = JSON.stringify(counts);
-  shc = { id: state.id, name: state.name, code: state.code, members: state.members || [], base: state.counts || {}, priv: shc ? shc.priv : {...counts} };
+  shc = { id: state.id, name: state.name, code: state.code, members: state.members || [], base: state.counts || {}, priv: shc ? shc.priv : {...counts}, who: (shc && shc.who) || {} };
   counts = shcAdd(shc.base, pending); shcRedraw(was); shcShow();
   if (Object.keys(pending).length) shcQueue();
 }
@@ -4433,7 +4441,9 @@ async function shcPush(){
   if (shcBusy && Date.now() - shcBusy < 15000){ shcAgain = true; return; }
   const delta = shcDiff(counts, shc.base); if (!Object.keys(delta).length) return;
   const me = cloudUser, sent = {...counts}; shcBusy = Date.now(); setSync("Saving…");
-  let res; try { res = await sb.rpc("rb_shared_apply", { p_delta: delta }); } catch(e){ res = {error: e}; }
+  const who = {}; for (const k of Object.keys(delta)) if (shc.who && shc.who[k]) who[k] = shc.who[k];
+  let res; try { res = await sb.rpc("rb_shared_apply", Object.keys(who).length ? { p_delta: delta, p_who: who } : { p_delta: delta }); } catch(e){ res = {error: e}; }
+  if (!res.error && shc) for (const k of Object.keys(who)) if (shc.who[k] === who[k]) delete shc.who[k];
   shcBusy = 0;
   if (cloudUser !== me || !shc) return;
   if (res.error || !res.data){ setSync("Couldn't save to your shared collection. Saved in this browser; trying again soon.", "warn"); clearTimeout(shcTimer); shcTimer = setTimeout(shcPush, 10000); return; }
@@ -4446,7 +4456,7 @@ async function shcPush(){
 async function shcFlush(){ if (shcTimer){ clearTimeout(shcTimer); await shcPush(); } }
 setInterval(() => { if (shc && !document.hidden) shcRefresh(); }, 20000);
 function shcShow(){
-  const btn = $("shc-open"), line = $("shc-line"); if (!btn) return;
+  const btn = $("shc-open"), line = $("shc-line"); if (!btn) return; shcWhoMenu();
   btn.hidden = !cloudUser || shcOff;
   btn.textContent = shc ? "👥 " + shc.name : "👥 Shared Collection";
   line.hidden = !(cloudUser && shc);
@@ -4475,7 +4485,7 @@ function shcDraw(code){
         <div class="btns"><button type="button" class="btn${code ? "" : " primary"}" id="shc-create">Start Shared Collection</button></div></div>`;
     if (code) setTimeout(() => $("shc-join").focus(), 0);
   } else {
-    const who = shc.members.map(m => `<b>${esc(m.name)}</b>${m.me ? " (you)" : ""}`).join(", ");
+    const who = shc.members.map(m => `<b>${esc(m.name)}</b>${m.me ? " (you)" : ""}${m.counts ? ` · ${shcTotal(m.counts)} card${shcTotal(m.counts) === 1 ? "" : "s"}` : ""}`).join(", ");
     b.innerHTML = `<p class="who">You're in <b>${esc(shc.name)}</b> with ${who}.</p>
       <p class="note">Card counts are shared, so a card either of you adds or removes changes for both. Your decks, Dream Decks, wish list and shopping list stay your own.</p>
       <div class="box"><h3>Invite Someone</h3>
@@ -4551,7 +4561,63 @@ function shcFromURL(){
   }, 1200);
 }
 shcFromURL(); addEventListener("hashchange", shcFromURL);
-window.rbShared = { get state(){ return shc; }, refresh: shcRefresh, flush: shcFlush };
+// ---- whose cards (supabase_shared_owners.sql)
+function shcView(){
+  if (!shc || !shcWho) return counts;
+  if (shcWho === "~"){ const o = {}; for (const [k, v] of Object.entries(counts)){ const u = v - shc.members.reduce((a, m) => a + ((m.counts || {})[k] || 0), 0); if (u > 0) o[k] = u; } return o; }
+  const m = shc.members.find(m => m.mid === shcWho); return (m && m.counts) || {};
+}
+function shcAs(fn){
+  if (!shcWho || !shc) return fn();
+  const real = counts; counts = shcView();
+  try { return fn(); } finally { counts = real; }
+}
+function shcOwnLbl(){
+  const m = shc && shcWho && shc.members.find(m => m.mid === shcWho);
+  return shcWho === "~" && shc ? "Not sorted yet:" : m && !m.me ? `${esc(m.name)} owns` : "You own";
+}
+// mirror of the server's split, so the menu and a person's view change at once (the server's answer replaces it)
+function shcLocal(id, d, tgt){
+  if (!shc || !d || !shc.members.every(m => m.mid)) return;
+  const ms = shc.members, me = ms.find(m => m.me); if (!me) return;
+  const t = tgt === "~" ? null : (ms.find(m => m.mid === (tgt || me.mid)) || me);
+  const get = m => (m.counts && m.counts[id]) || 0, put = (m, v) => { m.counts = {...(m.counts || {})}; if (v > 0) m.counts[id] = v; else delete m.counts[id]; };
+  if (d > 0){ if (t) put(t, get(t) + d); return; }
+  const tot = counts[id] || 0; let take = Math.min(-d, tot);
+  const un = Math.max(0, tot - ms.reduce((a, m) => a + get(m), 0));
+  if (t){ const n = Math.min(get(t), take); put(t, get(t) - n); take -= n; }
+  take -= Math.min(un, take);
+  for (const m of ms.filter(m => m !== t).sort((a, b) => get(b) - get(a))){ if (take <= 0) break; const n = Math.min(get(m), take); put(m, get(m) - n); take -= n; }
+}
+function shcAdjustAs(id, d){
+  if (d < 0 && !(shcView()[id] || 0)) return 0;
+  const before = counts[id] || 0, n = Math.max(0, before + d);
+  shcLocal(id, n - before, shcWho);
+  if (n) counts[id] = n; else delete counts[id];
+  shc.who = shc.who || {}; shc.who[id] = shcWho;
+  renderSummary(); renderList(); queueSave(); shcWhoMenu();
+  if (dkOnTab()) renderDecks();
+  if (st.tab === "shop") renderShop();
+  if (wish._shop && wish._shop.shared && typeof syncShared === "function") syncShared();
+  return shcView()[id] || 0;
+}
+const shcUnsorted = () => { if (!shc) return 0; let u = 0; for (const [k, v] of Object.entries(counts)) u += Math.max(0, v - shc.members.reduce((a, m) => a + ((m.counts || {})[k] || 0), 0)); return u; };
+function shcWhoMenu(){
+  const sel = $("whose"); if (!sel) return;
+  const ms = shc ? shc.members : [], ok = !!shc && ms.length && ms.every(m => m.mid);
+  const un = ok ? shcUnsorted() : 0, show = ok && (ms.length > 1 || un > 0);
+  if (!show || (shcWho && shcWho !== "~" && !ms.some(m => m.mid === shcWho)) || (shcWho === "~" && !un)) shcWho = "";
+  sel.hidden = !show; if (!show) return;
+  const opts = [["", "👥 Everyone's cards"]].concat(ms.map(m => [m.mid, (m.me ? "My cards" : `${m.name}'s cards`) + ` (${shcTotal(m.counts || {})})`]), un ? [["~", `Not sorted yet (${un})`]] : []);
+  const html = opts.map(([v, t]) => `<option value="${esc(v)}">${esc(t)}</option>`).join("");
+  if (sel.dataset.h !== html){ sel.innerHTML = html; sel.dataset.h = html; }
+  sel.value = shcWho;
+}
+$("whose").addEventListener("change", e => {
+  shcWho = e.target.value; if (shcWho && st.show === "all") st.show = "have";
+  st.limit = PAGE; st.page = 0; syncControls(); render();
+});
+window.rbShared = { get who(){ return shcWho; }, get state(){ return shc; }, refresh: shcRefresh, flush: shcFlush };
 openSharedFromURL();
 addEventListener("hashchange", openSharedFromURL);
 })();
