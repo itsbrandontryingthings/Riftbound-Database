@@ -58,6 +58,28 @@ window.supabase = { createClient(){ let session = L("__sess"); const subs=[]; co
         const o=mine?d.shop_offers.find(x=>x.reply_token===args.p_reply):d.shop_offers.find(x=>x.id===args.p_id&&x.owner===uid);
         if(!o) return {data:null,error:{message:"link"}}; if((o.status||"open")!=="open") return {data:null,error:{message:"closed"}};
         o.thread=(o.thread||[]).filter(m=>!(m.by===(mine?"them":"owner")&&m.at===args.p_at&&!m.revised)); o.updated_at=new Date().toISOString(); P("__db",d); return {data:"open",error:null}; }
+      if(fn.startsWith("rb_shared_")){ // shared collections: same rules as supabase_shared_collections.sql
+        if(L("__noshc")) return {data:null,error:{message:"Could not find the function public."+fn,code:"PGRST202"}};   // SQL not run yet
+        const d=db(), uid=session&&session.user.id; if(!uid) return {data:null,error:{message:"sign in first"}};
+        d.shc ||= []; d.shm ||= {}; const err=m=>({data:null,error:{message:m}});
+        const add=(a,x)=>{ const o={...(a||{})}; for(const [k,v] of Object.entries(x||{})){ if(typeof v!=="number"||k.length>40) continue; const n=Math.min(999,Math.max(0,(o[k]||0)+Math.max(-999,Math.min(999,Math.floor(v))))); if(n) o[k]=n; else delete o[k]; } return o; };
+        const state=c=>({id:c.id,name:c.name,code:c.code,counts:{...c.counts},updated_at:c.updated_at,members:Object.entries(d.shm).filter(([,m])=>m.cid===c.id).sort((a,b)=>a[1].at-b[1].at).map(([u,m])=>({name:m.name,me:u===uid}))});
+        const mine=d.shm[uid], c=mine&&d.shc.find(x=>x.id===mine.cid), save=r=>{ P("__db",d); return {data:r,error:null}; };
+        window.__shcCalls=(window.__shcCalls||[]).concat([fn]);
+        if(fn==="rb_shared_get") return {data:c?state(c):null,error:null};
+        if(fn==="rb_shared_create"||fn==="rb_shared_join"){
+          if(mine) return err("already in a shared collection"); const me=String(args.p_member_name||"").trim(); if(!me||me.length>40) return err("your name must be 1 to 40 characters");
+          if(fn==="rb_shared_create"){ const name=String(args.p_name||"").trim(); if(!name||name.length>60) return err("name must be 1 to 60 characters");
+            const nc={id:tok(),name,code:Array.from(crypto.getRandomValues(new Uint8Array(8)),b=>"ABCDEFGHJKMNPQRSTUVWXYZ23456789"[b%31]).join(""),counts:add({},args.p_counts),updated_at:new Date().toISOString()};
+            d.shc.push(nc); d.shm[uid]={cid:nc.id,name:me,at:Date.now()}; return save(state(nc)); }
+          const code=String(args.p_code||"").replace(/[^A-Za-z0-9]/g,"").toUpperCase(), jc=d.shc.find(x=>x.code===code); if(!jc) return err("no shared collection has that code");
+          if(Object.values(d.shm).filter(m=>m.cid===jc.id).length>=6) return err("that shared collection is full (6 people)");
+          d.shm[uid]={cid:jc.id,name:me,at:Date.now()}; jc.counts=add(jc.counts,args.p_counts); return save(state(jc)); }
+        if(fn==="rb_shared_leave"){ if(!c) return {data:{},error:null}; const out={...c.counts}; delete d.shm[uid]; if(!Object.values(d.shm).some(m=>m.cid===c.id)) d.shc=d.shc.filter(x=>x!==c); return save(out); }
+        if(!c) return err("not in a shared collection");
+        if(fn==="rb_shared_apply"){ c.counts=add(c.counts,args.p_delta); c.updated_at=new Date().toISOString(); return save(state(c)); }
+        if(fn==="rb_shared_rename"){ const name=String(args.p_name||"").trim(); if(!name||name.length>60) return err("name must be 1 to 60 characters"); c.name=name; return save(state(c)); }
+        return {error:{message:"Could not find the function"}}; }
       if(fn!=="get_shared") return {error:{message:"no function"}}; const uid=session&&session.user.id; window.__rpcCalls=(window.__rpcCalls||0)+1;
       const rows=db().shared_decks.filter(r=>args.p_tokens.includes(r.share_token)).map(({owner,...r})=>({...r,is_mine:owner===uid})); return {data:rows,error:null}; },
     auth:{ onAuthStateChange(f){subs.push(f); setTimeout(()=>f("INITIAL_SESSION",session),0); return {data:{subscription:{unsubscribe(){}}}}},

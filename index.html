@@ -391,6 +391,24 @@ button.thumb:hover{border-color:var(--muted)}
 #share .msg{font-size:13.5px;min-height:1.2em}
 #share .msg.err{color:var(--fury)}
 #auth .row{display:flex;gap:8px;justify-content:space-between;align-items:center;flex-wrap:wrap}
+.shc-line{font-size:13.5px;color:var(--muted);margin:8px 0 0;max-width:80ch}
+.shc-line b{color:var(--fg)}
+#shc-dlg{border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--fg);padding:18px;max-width:min(470px,calc(100vw - 32px));width:100%;max-height:calc(100dvh - 32px);overflow:auto}
+#shc-dlg::backdrop{background:rgb(5 6 10 / .78)}
+.shcd{display:grid;gap:12px}
+.shcd h2{font-family:var(--display);font-size:19px;margin:0}
+.shcd h3{font-family:var(--display);font-size:15px;margin:0;color:var(--accent)}
+.shcd p{margin:0}
+.shcd .row{display:flex;gap:8px;justify-content:space-between;align-items:center;flex-wrap:wrap}
+.shcd .box{border:1px solid var(--line);border-radius:10px;padding:12px;display:grid;gap:10px;background:var(--bg)}
+.shcd label{display:grid;gap:4px;font-size:14px;color:var(--muted)}
+.shcd label.opt{display:flex;gap:8px;align-items:flex-start;color:var(--fg)}
+.shcd label.opt input{margin-top:3px}
+.shcd input[type=text]{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 12px;font:inherit;color:var(--fg);min-width:0}
+.shcd .code{font-family:var(--display);font-size:24px;letter-spacing:.14em;color:var(--fg)}
+.shcd .who{font-size:14px} .shcd .who b{color:var(--fg)}
+.shcd .msg{font-size:13.5px;min-height:1.2em} .shcd .msg.err{color:var(--fury)} .shcd .msg.ok{color:var(--ok)}
+.shcd .btns{display:flex;gap:8px;flex-wrap:wrap}
 .note{font-size:13px;color:var(--muted);max-width:80ch}
 .note a{color:var(--accent)}
 @media (max-width:520px){
@@ -1060,7 +1078,8 @@ window.NY_SEASON = (() => {
     <div class="ny-hi" aria-hidden="true"><span class="hw-face"><span class="hw-ring"><img src="https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/4fd9e82cbd96010e2556430970d433022b541a51-1488x2078.png?accountingTag=RB&w=300&fm=webp&q=85" alt="" referrerpolicy="no-referrer" decoding="async" loading="lazy"></span><svg class="ny-hat" viewBox="0 0 40 40"><path d="M8 37 20 5l12 32z" fill="#7b5cff"/><path d="M12.3 25.5h15.4l1.6 4.3H10.7zM15.7 16.3h8.6l1.4 3.7H14.3z" fill="#f2c14e"/><circle cx="20" cy="5" r="4.2" fill="#ff5fa2"/></svg><svg class="cn-hat" viewBox="0 0 40 34"><path d="M4 29C4 13 36 13 36 29z" fill="#c8202a"/><rect x="3" y="26" width="34" height="6" rx="3" fill="#f5c542"/><circle cx="20" cy="13" r="3.6" fill="#f5c542"/></svg></span><span class="hw-bubble" id="ny-say"></span></div>
     <div class="xm-hi" aria-hidden="true"><span class="hw-face"><span class="hw-ring"><img src="https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/4fd9e82cbd96010e2556430970d433022b541a51-1488x2078.png?accountingTag=RB&w=300&fm=webp&q=85" alt="" referrerpolicy="no-referrer" decoding="async" loading="lazy"></span><svg class="xm-hat" viewBox="0 0 44 36"><path d="M6 27C10 14 18 5 30 4c6 0 9 5 10 11-3-3-7-4-10-2-4 3-5 9-6 14z" fill="#d93636"/><rect x="3" y="24" width="28" height="8" rx="4" fill="#f4f6fb"/><circle cx="40" cy="17" r="4" fill="#f4f6fb"/></svg><svg class="xm-beard" viewBox="0 0 60 34"><path d="M3 4c4 3 9 4 14 3 4 5 9 6 13 6s9-1 13-6c5 1 10 0 14-3 1 9-2 16-7 20-3 6-8 9-14 9-3 1-6 1-9 0-6 0-11-3-14-9C5 20 2 13 3 4z" fill="#f4f6fb"/><path d="M22 13c3-2 5-2 8 0 3-2 5-2 8 0-2 3-5 4-8 3-3 1-6 0-8-3z" fill="#dfe6f2"/></svg></span><span class="hw-bubble" id="xm-say"><b>Happy Holidays from Captain Teemo!</b> Hope you find something shiny in your packs this winter <span class="hw-shroom">✨</span></span></div>
     <div class="hw-hi" aria-hidden="true"><span class="hw-face"><span class="hw-ring"><img src="https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/4fd9e82cbd96010e2556430970d433022b541a51-1488x2078.png?accountingTag=RB&w=300&fm=webp&q=85" alt="" referrerpolicy="no-referrer" decoding="async" loading="lazy"></span><svg class="hw-hat" viewBox="0 0 40 34"><path d="M9 25C12 17 15 10 19 6c3-3 8-5 14-3-4 1-7 4-8 8 1 5 3 9 6 14z" fill="#5b2a86"/><path d="M10 21h21v4H10z" fill="#ec8a3c"/><ellipse cx="20" cy="27" rx="19" ry="4.5" fill="#43206a"/></svg></span><span class="hw-bubble"><b>Happy Halloween from Captain Teemo!</b> Mind the mushrooms while you hunt for treats in the packs <span class="hw-shroom">🍄</span></span></div>
-    <div class="acct" id="acct"><button class="btn primary" id="acct-in">Sign in or create an account</button><span class="who" id="acct-who"></span><button class="btn" id="acct-out" hidden>Sign out</button></div>
+    <div class="acct" id="acct"><button class="btn primary" id="acct-in">Sign in or create an account</button><span class="who" id="acct-who"></span><button class="btn" id="shc-open" hidden>👥 Shared Collection</button><button class="btn" id="acct-out" hidden>Sign out</button></div>
+    <p class="shc-line" id="shc-line" hidden></p>
     <div class="collect-row">
       <span class="collect-k">Unique cards owned</span>
       <span class="collect-v"><b id="c-have">0</b> / <span id="c-tot">0</span></span>
@@ -1081,6 +1100,11 @@ window.NY_SEASON = (() => {
     <p class="msg" id="auth-msg" aria-live="polite"></p>
     <div class="row"><button type="submit" class="btn primary" id="auth-go">Sign in</button><button type="button" class="switch" id="auth-switch">New here? Create an account</button></div>
   </form></dialog>
+  <dialog id="shc-dlg" aria-labelledby="shc-title"><div class="shcd">
+    <div class="row"><h2 id="shc-title">Shared Collection</h2><button type="button" class="btn" id="shc-x" aria-label="Close">×</button></div>
+    <div class="shcd" id="shc-body"></div>
+    <p class="msg" id="shc-msg" aria-live="polite"></p>
+  </div></dialog>
 
   <nav class="tabs" role="tablist" aria-label="Sections">
     <button role="tab" id="t-collection" aria-selected="true" aria-controls="view-collection">Collection</button>
@@ -3986,7 +4010,7 @@ $("bk-restore").addEventListener("click", () => {
 // ---- saving to the account
 function setSync(text, cls){ const s = $("sync"); s.textContent = text; s.className = "tag " + (cls||""); }
 function queueSave(){
-  LS.set("rb-counts", counts); cloudSave();
+  LS.set("rb-counts", counts); cloudSave(); shcQueue();
   if (!store) return;
   setSync("Saving…");
   clearTimeout(saveTimer);
@@ -4034,7 +4058,8 @@ async function connect(){
 const SB_URL = "https://unemhzpqaygxpdjmtvuh.supabase.co", SB_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVuZW1oenBxYXlneHBkam10dnVoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTE5MTU3NDUsImV4cCI6MjEwNzQ5MTc0NX0.ue0S-o1fLj2ZoP1v7zHmpwIXVbFPJlBI5eRT3njWpWo";
 let sb_onSignedIn = () => {};
 let noWishCol = false;
-const cloudRow = me => Object.assign({ id: me.id, counts, decks: customDecks, updated_at: new Date().toISOString() }, noWishCol ? {} : { wish });
+let shc = null;   // the shared collection you're in: {id, name, code, members, base: server counts, priv: your own counts from before}
+const cloudRow = me => Object.assign({ id: me.id, counts: shc ? shc.priv : counts, decks: customDecks, updated_at: new Date().toISOString() }, noWishCol ? {} : { wish });
 let sb = null, cloudUser = null, cloudReady = false, cloudTimer = null, cloudDirty = false;
 function cloudSave(){
   if (!sb || !cloudUser || !cloudReady) return;
@@ -4062,7 +4087,8 @@ async function cloudLoad(){
   if (error && !noWishCol && /wish/i.test(error.message || "")){ noWishCol = true; ({ data, error } = await sb.from("collections").select("counts, decks").eq("id", cloudUser.id).maybeSingle()); }
   if (error){ cloudReady = false; setSync("Couldn't reach your account. Saving in this browser for now.", "warn"); return; }
   if (data){
-    counts = data.counts || {}; customDecks = Array.isArray(data.decks) ? data.decks : [];
+    if (shc) shc.priv = data.counts || {}; else counts = data.counts || {};
+    customDecks = Array.isArray(data.decks) ? data.decks : [];
     if (!noWishCol && data.wish && typeof data.wish === "object"){ wish = data.wish; LS.set("rb-wish", wish); }
     LS.set("rb-counts", counts); LS.set("rb-decks", customDecks);
     cloudReady = true; render(); setSync("✓ Saved to your account", "ok");
@@ -4070,11 +4096,13 @@ async function cloudLoad(){
     // first sign-in: whatever was entered in this browser becomes the start of the account
     cloudReady = true; cloudSave(); render();
   }
+  shcRefresh();
 }
 function showAcct(){
   $("acct-in").hidden = !!cloudUser; $("acct-out").hidden = !cloudUser;
   $("acct-who").innerHTML = cloudUser ? `Signed in as <b>${esc(cloudUser.email || "")}</b>` : "";
   $("acct-note").hidden = !!cloudUser;
+  shcShow();
 }
 let authMode = "in";
 function setAuthMode(m){
@@ -4111,9 +4139,9 @@ $("auth-form").addEventListener("submit", async e => {
   $("auth-go").disabled = false;
 });
 $("acct-out").addEventListener("click", async () => {
-  if (sb){ try { await cloudFlush(); await flushShared(); } catch(e){} await sb.auth.signOut(); }
+  if (sb){ try { await shcFlush(); await cloudFlush(); await flushShared(); } catch(e){} await sb.auth.signOut(); }
   // clear this browser so the next person on a shared device starts empty
-  counts = {}; customDecks = []; wish = {}; LS.set("rb-counts", counts); LS.set("rb-decks", customDecks); LS.set("rb-wish", wish);
+  shc = null; shcShow(); counts = {}; customDecks = []; wish = {}; LS.set("rb-counts", counts); LS.set("rb-decks", customDecks); LS.set("rb-wish", wish);
   shareProfile = {name:""}; LS.set("rb-share-profile", shareProfile); frCache = null; frOpen.clear(); shareTok = {}; LS.set("rb-links", []); offers = null; showOfferBadge();
   render(); setSync("Signed out. Nothing is saved in this browser.", "ok");
 });
@@ -4124,9 +4152,9 @@ function cloudInit(){
   sb.auth.onAuthStateChange((event, session) => {
     const u = session ? session.user : null, changed = (u && u.id) !== (cloudUser && cloudUser.id);
     cloudUser = u; showAcct();
-    if (u && changed){ cloudReady = false; cloudLoad(); sb_onSignedIn(); }
+    if (u && changed){ shc = null; cloudReady = false; cloudLoad(); sb_onSignedIn(); }
     if (!u && st.tab === "friends") renderFriends();
-    if (!u){ cloudReady = false; }
+    if (!u){ cloudReady = false; shc = null; shcShow(); }
   });
 }
 // ---- sharing by private link (table "shared_decks": owners manage their own rows; others open one only with its secret link, via get_shared)
@@ -4370,6 +4398,160 @@ function openSharedFromURL(){
   showTab("friends");
   renderFriends().then(() => { const a = document.querySelector(".frdeck.new"); if (a && a.closest("#mk-frlist")) return mkGoFriend(); if (a) a.scrollIntoView({block: "start", behavior: "smooth"}); });
 }
+// ---- shared collections (supabase_shared_collections.sql): card counts shared by 2-6 accounts; decks, wish list and shopping list stay each person's own
+let shcOff = false, shcBusy = 0, shcTimer = null, shcAgain = false, shcLeaving = false;
+const shcDiff = (a, b) => { const d = {}; for (const k of new Set([...Object.keys(a), ...Object.keys(b)])){ const n = (a[k] || 0) - (b[k] || 0); if (n) d[k] = n; } return d; };
+const shcAdd = (a, d) => { const o = {...a}; for (const [k, n] of Object.entries(d)){ const v = Math.max(0, Math.min(999, (o[k] || 0) + n)); if (v) o[k] = v; else delete o[k]; } return o; };
+const shcCode = c => String(c || "").replace(/(.{4})(?=.)/g, "$1-");
+const shcMissing = e => /Could not find the function|schema cache|PGRST202|42883/i.test((e && (e.message + " " + e.code)) || "");
+const shcErr = e => { const m = String((e && e.message) || ""); return /that code/i.test(m) ? "No shared collection has that code. Check it and try again."
+  : /full/i.test(m) ? "That shared collection already has 6 people in it." : /already in/i.test(m) ? "You're already in a shared collection. Leave it first."
+  : /name must/i.test(m) ? m.charAt(0).toUpperCase() + m.slice(1) + "." : "Couldn't reach the shared collection. Check your connection and try again."; };
+const shcTotal = c => Object.values(c).reduce((a, b) => a + b, 0);
+function shcRedraw(was){ LS.set("rb-counts", counts); if (JSON.stringify(counts) !== was) render(); }
+// take the server's counts, keeping any change made here that hasn't been sent yet
+function shcApply(state){
+  if (!state){ if (shc){ shc = null; shcShow(); cloudLoad(); } else shcShow(); return; }   // left on another device: back to your own cards
+  const pending = shc ? shcDiff(counts, shc.base) : {}, was = JSON.stringify(counts);
+  shc = { id: state.id, name: state.name, code: state.code, members: state.members || [], base: state.counts || {}, priv: shc ? shc.priv : {...counts} };
+  counts = shcAdd(shc.base, pending); shcRedraw(was); shcShow();
+  if (Object.keys(pending).length) shcQueue();
+}
+async function shcRefresh(){
+  if (!sb || !cloudUser || shcOff || shcLeaving || (shcBusy && Date.now() - shcBusy < 15000)) return;
+  const me = cloudUser; shcBusy = Date.now();
+  let res; try { res = await sb.rpc("rb_shared_get"); } catch(e){ res = {error: e}; }
+  shcBusy = 0;
+  if (cloudUser !== me || shcLeaving) return;
+  if (res.error){ if (shcMissing(res.error)){ shcOff = true; shcShow(); } return; }
+  shcApply(res.data || null); shcJoinPending();
+}
+function shcQueue(){ if (!shc || !cloudUser || shcLeaving) return; clearTimeout(shcTimer); shcTimer = setTimeout(shcPush, 500); }
+async function shcPush(){
+  shcTimer = null;
+  if (!shc || !cloudUser || shcOff) return;
+  if (shcBusy && Date.now() - shcBusy < 15000){ shcAgain = true; return; }
+  const delta = shcDiff(counts, shc.base); if (!Object.keys(delta).length) return;
+  const me = cloudUser, sent = {...counts}; shcBusy = Date.now(); setSync("Saving…");
+  let res; try { res = await sb.rpc("rb_shared_apply", { p_delta: delta }); } catch(e){ res = {error: e}; }
+  shcBusy = 0;
+  if (cloudUser !== me || !shc) return;
+  if (res.error || !res.data){ setSync("Couldn't save to your shared collection. Saved in this browser; trying again soon.", "warn"); clearTimeout(shcTimer); shcTimer = setTimeout(shcPush, 10000); return; }
+  const later = shcDiff(counts, sent), was = JSON.stringify(counts);   // changed while this was on its way
+  shc.base = res.data.counts || {}; shc.name = res.data.name; shc.members = res.data.members || shc.members;
+  counts = shcAdd(shc.base, later); shcRedraw(was); shcShow();
+  if (Object.keys(later).length || shcAgain){ shcAgain = false; shcQueue(); }
+  else setSync("✓ Saved to your shared collection", "ok");
+}
+async function shcFlush(){ if (shcTimer){ clearTimeout(shcTimer); await shcPush(); } }
+setInterval(() => { if (shc && !document.hidden) shcRefresh(); }, 20000);
+function shcShow(){
+  const btn = $("shc-open"), line = $("shc-line"); if (!btn) return;
+  btn.hidden = !cloudUser || shcOff;
+  btn.textContent = shc ? "👥 " + shc.name : "👥 Shared Collection";
+  line.hidden = !(cloudUser && shc);
+  if (shc){
+    const others = shc.members.filter(m => !m.me).map(m => m.name);
+    line.innerHTML = others.length ? `👥 Your cards are shared with <b>${esc(others.join(", "))}</b> in <b>${esc(shc.name)}</b>. Your decks, wish list and shopping list stay your own.`
+      : `👥 <b>${esc(shc.name)}</b> is ready. Give the code <b>${shcCode(shc.code)}</b> to whoever you're sharing with.`;
+  }
+}
+function shcMsg(t, cls){ $("shc-msg").textContent = t || ""; $("shc-msg").className = "msg " + (cls || ""); }
+const shcMyName = () => String((shareProfile && shareProfile.name) || (cloudUser && cloudUser.email || "").split("@")[0] || "").slice(0, 40);
+function shcDraw(code){
+  const b = $("shc-body"); shcMsg("");
+  if (!shc){
+    const n = shcTotal(counts);
+    b.innerHTML = `<p class="note">Share one card collection with a friend or partner, like a bulk box you both use. Each of you keeps your own account, decks, Dream Decks, wish list and shopping list: only the card counts are shared, and a change either of you makes shows up for both.</p>
+      <label>Your name (the others see this) <input type="text" id="shc-me" maxlength="40" autocomplete="nickname" value="${esc(shcMyName())}"></label>
+      <div class="box"><h3>Join a Shared Collection</h3>
+        <label>Code from the other person <input type="text" id="shc-code" maxlength="20" autocomplete="off" autocapitalize="characters" placeholder="e.g. K7MP-Q2XR" value="${esc(shcCode(code || ""))}"></label>
+        <label class="opt"><input type="radio" name="shc-add" value="1" checked><span>Add my cards to it. Your ${n} card${n === 1 ? "" : "s"} are added to the ones already in it.</span></label>
+        <label class="opt"><input type="radio" name="shc-add" value="0"><span>Don't add my cards: they're already counted in it.</span></label>
+        <div class="btns"><button type="button" class="btn primary" id="shc-join">Join</button></div></div>
+      <div class="box"><h3>Start a Shared Collection</h3>
+        <label>Name it <input type="text" id="shc-name" maxlength="60" placeholder="e.g. Our Bulk Box"></label>
+        <p class="note">It starts with the ${n} card${n === 1 ? "" : "s"} in your collection now. You'll get a code to give the other person.</p>
+        <div class="btns"><button type="button" class="btn${code ? "" : " primary"}" id="shc-create">Start Shared Collection</button></div></div>`;
+    if (code) setTimeout(() => $("shc-join").focus(), 0);
+  } else {
+    const who = shc.members.map(m => `<b>${esc(m.name)}</b>${m.me ? " (you)" : ""}`).join(", ");
+    b.innerHTML = `<p class="who">You're in <b>${esc(shc.name)}</b> with ${who}.</p>
+      <p class="note">Card counts are shared, so a card either of you adds or removes changes for both. Your decks, Dream Decks, wish list and shopping list stay your own.</p>
+      <div class="box"><h3>Invite Someone</h3>
+        <p>Code: <span class="code" id="shc-code-show">${shcCode(shc.code)}</span></p>
+        <label>Or send this link <input type="text" id="shc-link" readonly value="${esc(SHARE_BASE + "#join=" + shc.code)}"></label>
+        <div class="btns"><button type="button" class="btn primary" id="shc-copy">Copy Invite Link</button></div></div>
+      <div class="box"><h3>Rename</h3>
+        <div class="btns"><input type="text" id="shc-rename" maxlength="60" value="${esc(shc.name)}" aria-label="Shared collection name" style="flex:1"><button type="button" class="btn" id="shc-rename-go">Save</button></div></div>
+      <div class="box"><h3>Leave</h3>
+        <p class="note">Your decks stay as they are. Choose which cards your own collection should have after leaving.</p>
+        <div class="btns"><button type="button" class="btn" id="shc-leave-copy">Leave and Keep a Copy of These Cards</button><button type="button" class="btn" id="shc-leave-back">Leave and Go Back to My Own Cards (${shcTotal(shc.priv)})</button></div></div>`;
+  }
+}
+async function shcRun(btn, fn, args, ok){
+  if (!sb || !cloudUser) return;
+  btn.disabled = true; shcMsg("One moment…");
+  let res; try { res = await sb.rpc(fn, args); } catch(e){ res = {error: e}; }
+  btn.disabled = false;
+  if (res.error){ shcMsg(shcMissing(res.error) ? "Shared collections aren't switched on yet. Try again later." : shcErr(res.error), "err"); return; }
+  shcApply(res.data); shcDraw(); shcMsg(ok, "ok");
+}
+async function shcLeave(keep, btn){
+  if (!shc || !confirm(keep ? "Leave this shared collection? Your collection will keep a copy of the shared cards." : "Leave this shared collection? Your collection goes back to the cards you had before joining.")) return;
+  btn.disabled = true; shcMsg("One moment…"); shcLeaving = true;
+  try { await shcFlush(); } catch(e){}
+  let res; try { res = await sb.rpc("rb_shared_leave"); } catch(e){ res = {error: e}; }
+  shcLeaving = false; btn.disabled = false;
+  if (res.error){ shcMsg(shcErr(res.error), "err"); return; }
+  const was = JSON.stringify(counts), priv = shc.priv; shc = null;
+  counts = {}; if (keep){ for (const [k, v] of Object.entries(res.data || {})) if (v > 0) counts[k] = Math.min(999, Math.floor(v)); } else counts = {...priv};
+  shcRedraw(was); cloudSave(); shcShow(); shcDraw(); shcMsg("You left the shared collection.", "ok");
+}
+$("shc-body").addEventListener("click", e => {
+  const t = e.target.closest("button"); if (!t) return;
+  const name = () => $("shc-me").value.trim();
+  if (t.id === "shc-join"){
+    if (!name()){ shcMsg("Type your name first.", "err"); return; }
+    const code = $("shc-code").value.replace(/[^A-Za-z0-9]/g, "").toUpperCase();
+    if (code.length < 6){ shcMsg("Type the code the other person gave you.", "err"); return; }
+    const add = (document.querySelector('input[name="shc-add"]:checked') || {}).value !== "0";
+    shcRun(t, "rb_shared_join", { p_code: code, p_member_name: name(), p_counts: add ? counts : {} }, "You joined! Your Collection now shows the shared cards.");
+  } else if (t.id === "shc-create"){
+    if (!name()){ shcMsg("Type your name first.", "err"); return; }
+    const n = $("shc-name").value.trim(); if (!n){ shcMsg("Give it a name, like Our Bulk Box.", "err"); $("shc-name").focus(); return; }
+    shcRun(t, "rb_shared_create", { p_name: n, p_member_name: name(), p_counts: counts }, "Done! Give the code or the link to the other person so they can join.");
+  } else if (t.id === "shc-copy"){
+    const v = $("shc-link").value;
+    (navigator.clipboard ? navigator.clipboard.writeText(v) : Promise.reject()).then(() => shcMsg("Invite link copied.", "ok"), () => { $("shc-link").select(); shcMsg("Copy the selected link.", "ok"); });
+  } else if (t.id === "shc-rename-go"){
+    const n = $("shc-rename").value.trim(); if (!n){ shcMsg("Type a name.", "err"); return; }
+    shcRun(t, "rb_shared_rename", { p_name: n }, "Renamed.");
+  } else if (t.id === "shc-leave-copy" || t.id === "shc-leave-back") shcLeave(t.id === "shc-leave-copy", t);
+});
+function shcOpen(code){
+  if (!cloudUser) return;
+  shcDraw(code); try { $("shc-dlg").showModal(); } catch(e){ $("shc-dlg").setAttribute("open", ""); }
+}
+$("shc-open").addEventListener("click", () => { shcOpen(); shcRefresh(); });
+$("shc-x").addEventListener("click", () => $("shc-dlg").close());
+// invite links: #join=CODE (kept for this tab until signed in)
+function shcJoinPending(){
+  const code = sessionStorage.getItem("rb-shc-join"); if (!code || !cloudUser || shcOff) return;
+  sessionStorage.removeItem("rb-shc-join"); shcOpen(shc ? "" : code);
+  if (shc) shcMsg(shc.code === code ? "You're already in this shared collection." : "You're already in a shared collection. Leave it first to join another one.", "ok");
+}
+function shcFromURL(){
+  const m = location.hash.match(/^#join=([A-Za-z0-9-]{6,24})$/); if (!m) return;
+  sessionStorage.setItem("rb-shc-join", m[1].replace(/-/g, "").toUpperCase());
+  try { history.replaceState(null, "", location.pathname + location.search); } catch(e){}
+  setTimeout(() => {
+    if (cloudUser) return shcRefresh();
+    $("acct-in").click(); authMsg("Sign in or create an account first, then you can join the shared collection.", "ok");
+  }, 1200);
+}
+shcFromURL(); addEventListener("hashchange", shcFromURL);
+window.rbShared = { get state(){ return shc; }, refresh: shcRefresh, flush: shcFlush };
 openSharedFromURL();
 addEventListener("hashchange", openSharedFromURL);
 })();
