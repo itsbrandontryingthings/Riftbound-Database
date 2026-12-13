@@ -72,6 +72,9 @@ h1{font-family:var(--display);font-size:26px;margin:0;text-wrap:balance}
 #sc-wide[aria-pressed="true"]{border-color:var(--accent);color:var(--accent)}
 #sc-torch[aria-pressed="true"]{border-color:var(--warn);color:var(--warn)}
 .sc-snap{width:100%;font-size:17px;padding:12px}
+.sc-dbg{font:12px/1.35 ui-monospace,Consolas,monospace;color:var(--muted);display:grid;gap:4px;border:1px dashed var(--warn);border-radius:8px;padding:6px;overflow-wrap:anywhere}
+.sc-dbg b{color:var(--warn)} .sc-dbg .r{display:grid;grid-template-columns:44px minmax(0,1fr);gap:6px;align-items:center}
+.sc-dbg img{width:44px;border-radius:3px;background:#000} .sc-dbg .shown{color:var(--ok);font-weight:700}
 .sc-cam{position:relative;background:#000;border-radius:10px;overflow:hidden;height:min(56vh,520px)}
 .sc-cam video{width:100%;height:100%;object-fit:cover;display:block}
 .sc-frame{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);border:2px solid var(--accent);border-radius:12px;box-shadow:0 0 0 2000px rgb(0 0 0 / .42);transition:border-color .2s}
@@ -1185,6 +1188,7 @@ window.NY_SEASON = (() => {
       <dialog id="sc-dlg" aria-labelledby="sc-title"><div class="scd">
         <div class="sc-top"><h2 id="sc-title">Scan Cards</h2><span class="sc-tb"><button class="btn" id="sc-torch" type="button" aria-pressed="false" hidden>🔦 Flash</button><button class="btn" id="sc-wide" type="button" aria-pressed="false">▭ Battlefield</button><button class="btn" id="sc-close" type="button">Done</button></span></div>
         <div class="sc-cam" id="sc-cam"><video id="sc-video" playsinline muted autoplay></video><div class="sc-frame" id="sc-frame" aria-hidden="true"></div><p class="sc-msg" id="sc-msg" aria-live="polite"></p></div>
+        <div class="sc-dbg" id="sc-dbg" hidden></div>
         <button class="btn primary sc-snap" id="sc-snap" type="button">📸 Scan Now</button>
         <div class="sc-res" id="sc-res" hidden>
           <img id="sc-img" alt="" referrerpolicy="no-referrer">
@@ -2378,6 +2382,28 @@ const SC_SETS = new Set(CARDS.map(c => c.set));
 const sc = {stream:null, worker:null, ready:null, busy:false, paused:true, card:null, skip:"", miss:0, n:0, t:0, last:null};
 const scCan = document.createElement("canvas"), scCx = scCan.getContext("2d", {willReadFrequently: true});
 window.rbScan = sc;
+// ---- hidden scanner report (?scandebug): the first 12 looks since the scanner opened
+try { const q = new URLSearchParams(location.search).get("scandebug"); if (q !== null) localStorage.setItem("rb-scan-debug", q === "off" ? "" : "1"); } catch(e){}
+const SC_DBG = (() => { try { return !!localStorage.getItem("rb-scan-debug"); } catch(e){ return false; } })();
+const scDbgCan = document.createElement("canvas");
+function scDbg(r){
+  if (!SC_DBG || !sc.dbg || sc.dbg.length >= 12) return;
+  const v = $("sc-video"), W = 88; scDbgCan.width = W; scDbgCan.height = Math.round(scCan.height * W / (scCan.width || 1)) || 1;
+  scDbgCan.getContext("2d").drawImage(scCan, 0, 0, scDbgCan.width, scDbgCan.height);
+  const n = sc.dbg.length + 1, ai = sc.ai, t = ((Date.now() - (sc.camAt || Date.now())) / 1000).toFixed(1);
+  let txt = `#${n} ${t}s ${sc.gateWhy || "read"}`;
+  if (ai) txt += ` · best ${esc(ai.name || ai.key)} ${ai.sim.toFixed(2)} (lead ${ai.gap.toFixed(2)} over ${esc(ai.otherName || "?")})`;
+  if (r) txt += r.c ? (r.sure ? ` → <span class="shown">${esc(r.c.name)}</span>` : ` → maybe ${esc(r.c.name)} (needs a 2nd look)`) : " → no card";
+  else if (ai) txt += " → not sure yet";
+  sc.dbg.push({img: scDbgCan.toDataURL("image/jpeg", 0.6), txt, cam: `camera ${v.videoWidth}×${v.videoHeight} · picture read ${scCan.width}×${scCan.height}`});
+  scDbgDraw();
+}
+function scDbgDraw(){
+  const el = $("sc-dbg"); if (!el) return; el.hidden = !SC_DBG; if (!SC_DBG) return;
+  const v = $("sc-video"), b = $("sc-cam").getBoundingClientRect(), f = $("sc-frame").getBoundingClientRect();
+  el.innerHTML = `<div><b>Scanner report</b> (first 12 looks since opening) · screen ${innerWidth}×${innerHeight} · camera box ${Math.round(b.width)}×${Math.round(b.height)} · frame ${Math.round(f.width)}×${Math.round(f.height)} at ${Math.round(f.left - b.left)},${Math.round(f.top - b.top)} · ${esc(navigator.userAgent.replace(/^Mozilla\/5\.0 /, "").slice(0, 140))}</div>`
+    + (sc.dbg || []).map(d => `<div class="r"><img src="${d.img}" alt=""><span>${d.txt}<br>${d.cam}</span></div>`).join("");
+}
 // ---- steadier live scanning (patch_scan_steady): see scSteady
 const SC_WARM = 1000, SC_MOVE = 7, SC_SHARP = 0.55, SC_SKIPMAX = 8, SC_OK = 0.5, SC_GAP = 0.04, SC_GAP_SURE = 0.08;
 const scSm = document.createElement("canvas"), scSmx = scSm.getContext("2d", {willReadFrequently: true});
@@ -2400,17 +2426,18 @@ function scSharp(g){      // edge strength for the picture's contrast: low = blu
 }
 // true = look at this picture; false = skip it (moving, refocusing, or the camera has only just started)
 function scGate(){
-  if (Date.now() - (sc.camAt || 0) < SC_WARM) return false;
+  if (Date.now() - (sc.camAt || 0) < SC_WARM){ sc.gateWhy = "warming up"; return false; }
   const g = scGray(), prev = sc.gPrev; sc.gPrev = g;
   const move = scDiff(g, prev), sharp = scSharp(g);
   sc.sharpMax = Math.max(sharp, (sc.sharpMax || 0) * 0.97);
   sc.gate = {move, sharp, max: sc.sharpMax};
   if (move > SC_MOVE) sc.buf = [];                          // a new scene: start the average again
+  sc.gateWhy = move > SC_MOVE ? "moving" : sharp < sc.sharpMax * SC_SHARP ? "blurry" : "read";
   if ((move > SC_MOVE || sharp < sc.sharpMax * SC_SHARP) && ++sc.skips < SC_SKIPMAX){
     if (!sc.card && sc.skips >= 3) scMsg("Hold the card still…");
     return false;
   }
-  sc.skips = 0; sc.lastG = g; return true;
+  sc.skips = 0; sc.lastG = g; if (sc.gateWhy !== "read") sc.gateWhy = "read anyway (" + sc.gateWhy + ")"; return true;
 }
 // one live look: null = no answer this time; {c, sure} otherwise (c null = no card there)
 async function scSteady(){
@@ -2663,7 +2690,7 @@ async function scTick(){
   sc.busy = true;
   try {
     scGrab(v);
-    const r = await scSteady();
+    sc.ai = null; sc.gateWhy = ""; const r = await scSteady(); scDbg(r);
     if (sc.paused || !$("sc-dlg").open) return;
     if (r){ if (r.sure && r.c) sc.run = {k: norm(r.c.name)}; scSaw(r.c); }
   } catch(e){ scMsg("The card reader couldn't load. Check your internet connection, then close the scanner and try again."); return; }
@@ -2688,6 +2715,7 @@ function scStop(){
   setTimeout(() => { if (!$("sc-dlg").open) scRecycle(true); }, 0);
 }
 function scOpen(){
+  sc.dbg = []; scDbgDraw();
   const d = $("sc-dlg"); if (!d.open){ try { d.showModal(); } catch(e){ d.setAttribute("open", ""); } }
   sc.paused = false; sc.skip = ""; sc.inView = ""; sc.card = null; sc.empty = 0; sc.addN = 0; $("sc-res").hidden = true; $("sc-add").textContent = "＋ Add to Collection"; $("sc-frame").classList.remove("hit"); scSize();
   scMsg("Getting the card reader ready… (the first time downloads about 30 MB, then it's saved on your phone)");
