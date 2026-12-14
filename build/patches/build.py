@@ -208,7 +208,12 @@ def load_sets(tcg_dir):
         if len(p) == 3 and p[0] not in SET_ORDER: SETS.insert(0, tuple(p))
     SET_ORDER.update({c: i for i, (c, _, _) in enumerate(SETS)})
 
+# Printings left off the site (Brandon, Dec 13, 2026: Prize Wall promos are super rare and irrelevant).
+# Their extras.txt rows stay, so a check against TCGplayer doesn't flag them as missing.
+SKIP_VARIANTS = {"Prize Wall"}
+
 def finish(cards, tcg_dir, out):
+    for k in [k for k, c in cards.items() if c.get("variant") in SKIP_VARIANTS]: del cards[k]
     load_sets(tcg_dir)
     # Prices: "productId:price" (suffix f = only a foil printing exists, price is the foil price)
     prices = {}
