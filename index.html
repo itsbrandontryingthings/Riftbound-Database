@@ -1487,7 +1487,8 @@ let rbFresh = true; try { rbFresh = !sessionStorage.getItem("rb-visit"); session
 if (savedF && rbFresh) for (const k of ["q","set","doms","banned","type","rarity","kw","tg","show","variants","only","page","tab","wfold"]) delete savedF[k];
 if (savedF) { Object.assign(st, savedF, {doms:new Set(savedF.doms||[]), limit:PAGE}); }
 const PHONE = () => matchMedia("(max-width:640px)").matches;
-if (st.view !== "grid" && st.view !== "list") st.view = PHONE() ? "grid" : "list";
+if (st.view !== "grid" && st.view !== "list") st.view = "grid";
+if (!["s","m","l"].includes(st.size)) st.size = "s";
 
 
 // ---- card text (text.js from Riftcodex): stats, rules text, keywords
@@ -2159,7 +2160,7 @@ function renderList0(){
     const days = st.sort.endsWith("30") ? 30 : 7, up = st.sort.startsWith("gain"), key = c => { const v = chgOf(c, days); return v == null ? -Infinity : up ? v : -v; };
     shown.sort((a,b) => key(b) - key(a) || (b.price ?? -1) - (a.price ?? -1));
   }
-  if (!["s","m","l"].includes(st.size)) st.size = "m";
+  if (!["s","m","l"].includes(st.size)) st.size = "s";
   $("list").classList.toggle("grid", st.view === "grid"); document.body.classList.toggle("gridview", st.view === "grid");
   ["s","m","l"].forEach(z => { $("list").classList.toggle("sz-" + z, st.view === "grid" && st.size === z && z !== "s"); $("sz-" + z).setAttribute("aria-pressed", st.size === z); });
   $("sizeseg").hidden = false;
