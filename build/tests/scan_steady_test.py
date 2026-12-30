@@ -9,6 +9,7 @@ from PIL import Image, ImageDraw, ImageFilter
 from playwright.async_api import async_playwright
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 PAGE = sys.argv[1] if len(sys.argv) > 1 else "index.html"
+PART, OF = (int(x) for x in (sys.argv[2] if len(sys.argv) > 2 else "1/1").split("/")); PORT = str(8800 + PART)   # e.g. 2/3: the second third, so parts can run side by side
 RC = "https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/"
 FPS = 30
 
@@ -57,7 +58,7 @@ async def main():
     rnd = random.Random(11); ALL = cards(); C = [c for c in ALL if c.get("img") and not c.get("token")]
     pick = rnd.sample([c for c in C if c["type"] not in ("Battlefield", "Rune")], 7) + random.Random(4).sample([c for c in C if c["type"] == "Rune"], 2)
     tmp = tempfile.mkdtemp()
-    srv = subprocess.Popen([sys.executable, "-m", "http.server", "8791"], cwd=ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); time.sleep(1)
+    srv = subprocess.Popen([sys.executable, "-m", "http.server", PORT], cwd=ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); time.sleep(1)
     first_ok = 0; slow = []; errs = []
     try:
         async with async_playwright() as pw:
@@ -66,7 +67,7 @@ async def main():
                 if "supabase-js" in u: return await r.fulfill(path=os.path.join(HERE, "fake_supabase.js"), content_type="application/javascript")
                 if "fonts.g" in u: return await r.abort()
                 await r.continue_()
-            runs = [(c, k) for c in pick for k in ("slides in", "already in view")]
+            runs = [(c, k) for c in pick for k in ("slides in", "already in view")][PART - 1::OF]
             for c, kind in runs:
                 raw = urllib.request.urlopen(f"{RC}{c['img']}?accountingTag=RB&fm=png&w=744", timeout=30).read()
                 mj = os.path.join(tmp, "cam.mjpeg"); ready = (video if kind == "slides in" else video_warm)(Image.open(io.BytesIO(raw)), rnd, mj)
@@ -76,7 +77,7 @@ async def main():
                 await pg.add_init_script("""window.__seen = []; new MutationObserver(() => { const n = document.getElementById('sc-name');
                   if (n && !document.getElementById('sc-res').hidden && n.textContent && window.__seen.at(-1) !== n.textContent) window.__seen.push(n.textContent); })
                   .observe(document, {subtree: true, childList: true, characterData: true, attributes: true});""")
-                await pg.goto(f"http://127.0.0.1:8791/{PAGE}"); await pg.wait_for_timeout(800)
+                await pg.goto(f"http://127.0.0.1:{PORT}/{PAGE}"); await pg.wait_for_timeout(800)
                 await pg.click("#t-packs")
                 # the model loads first (once per browser), so the video's clock starts when the camera does
                 await pg.evaluate("() => import('./scan-ai.js').then(m => m.load())")
