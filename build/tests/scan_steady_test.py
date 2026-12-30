@@ -13,6 +13,9 @@ PART, OF = (int(x) for x in (sys.argv[2] if len(sys.argv) > 2 else "1/1").split(
 RC = "https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/"
 FPS = 30
 
+UPRIGHT = """{ const m = navigator.mediaDevices, g = m.getUserMedia.bind(m);
+  m.getUserMedia = c => { const v = {...c.video}; [v.width, v.height] = [v.height, v.width]; return g({...c, video: v}); }; }"""      # like a phone held upright; the fake camera would crop the picture instead
+
 def cards():
     s = open(os.path.join(ROOT, "cards.js"), encoding="utf-8").read()
     return json.loads(re.search(r"RB_CARDS\s*=\s*(\[.*\])", s, re.S).group(1).rstrip(";"))
@@ -72,7 +75,7 @@ async def main():
                 raw = urllib.request.urlopen(f"{RC}{c['img']}?accountingTag=RB&fm=png&w=744", timeout=30).read()
                 mj = os.path.join(tmp, "cam.mjpeg"); ready = (video if kind == "slides in" else video_warm)(Image.open(io.BytesIO(raw)), rnd, mj)
                 b = await pw.chromium.launch(args=["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream", f"--use-file-for-fake-video-capture={mj}"])
-                ctx = await b.new_context(viewport={"width": 390, "height": 844}, permissions=["camera"]); pg = await ctx.new_page()
+                ctx = await b.new_context(viewport={"width": 390, "height": 844}, permissions=["camera"]); await ctx.add_init_script(UPRIGHT); pg = await ctx.new_page()
                 pg.on("pageerror", lambda e: errs.append(str(e))); await pg.route("**/*", h)
                 await pg.add_init_script("""window.__seen = []; new MutationObserver(() => { const n = document.getElementById('sc-name');
                   if (n && !document.getElementById('sc-res').hidden && n.textContent && window.__seen.at(-1) !== n.textContent) window.__seen.push(n.textContent); })

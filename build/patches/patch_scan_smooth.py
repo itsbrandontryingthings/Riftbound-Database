@@ -11,9 +11,16 @@ slow text reader; and look-alikes could be taken on weak evidence.
 3. Rest (`sc.rest`): once a still scene has its answer (a card, or no card), the model isn't run again until the picture
    changes (`scCoarse`, a 12-wide copy), with a check now and then (SC_RECHECK). Moving pictures never reach it unless
    they've been moving for SC_SHAKY ms, and then only a very clear match counts.
-4. Battery: the camera runs at 24 pictures a second; it's off while the page is in the background and after SC_IDLE ms
-   without a new card or a touch ("tap here to keep scanning"); seasonal animations behind the scanner are paused; the text reader is only
-   loaded when it's needed.
+4. Battery: the camera runs at 1280x720 (full HD was the biggest cost and no more accurate) and 24 pictures a second;
+   it's off while the page is in the background and after SC_IDLE ms without a new card or a touch ("tap here to keep
+   scanning"); the page behind the scanner isn't drawn (snow etc.) or redrawn (`scLate`: This Pack and the totals catch up
+   when the scanner closes), and offers / shared cards aren't checked meanwhile; the text reader is only loaded when needed.
+5. One thing at a time: Scan Now and photos wait for the live look and the other way round (`scHold`); an answer that
+   arrives after the scanner was closed or the camera restarted is dropped (`sc.openN`, `sc.camN`).
+6. Keeps going: a look that fails or gets no answer is tried again (`sc.bad`, the timeout is in scan-ai.js), a camera that
+   stops comes back, a camera that starts after the scanner was closed is switched off (`sc.camN`), and the screen stays on
+   while the camera does (`scAwake`).
+The limits were tuned on Dec 30, 2026 on 252 made-up phone photos and checked on 252 others, at full HD and 720p.
 `rbScan.looks` / `rbScan.reads` count model runs / text reads, for tests; `rbScan.fn.scLookNow(canvas, frame)` runs one look.
 Usage: patch_scan_smooth.py in.html out.html"""
 import re, sys
@@ -34,10 +41,12 @@ def swap(start, end, new):          # replaces everything from `start` up to (no
     h = h[:i] + new + h[j:]
 
 rep(".sc-snap{width:100%;font-size:17px;padding:12px}", """.sc-snap{width:100%;font-size:17px;padding:12px}
-html.scanning *{animation-play-state:paused!important}""")
+html.scanning *{animation-play-state:paused!important}
+html.scanning :is(.xm-fall,.hw-fall,.ny-fall,.cn-fall){display:none!important}
+@media (max-width:640px){html.scanning .art-band{visibility:hidden} #sc-dlg::backdrop{background:#05060a}}""")
 
 GATE = r"""// ---- cooler, faster scanning (patch_scan_smooth)
-const SC_CLEAR = 0.62, SC_CLEAR_GAP = 0.08, SC_VERY = 0.75, SC_VERY_GAP = 0.05, SC_EDGE = 0.35, SC_CHANGE = 6, SC_SHAKY = 2500, SC_RECHECK = 5000, SC_RECHECK0 = 2500, SC_IDLE = 120000;
+const SC_CLEAR = 0.58, SC_CLEAR_GAP = 0.08, SC_VERY = 0.75, SC_VERY_GAP = 0.05, SC_EDGE = 0.45, SC_NOEDGE = 0.62, SC_CHANGE = 8, SC_SHAKY = 2500, SC_RECHECK = 5000, SC_RECHECK0 = 2500, SC_IDLE = 60000;
 const scRaw = document.createElement("canvas"), scRawX = scRaw.getContext("2d");      // the frame with room around it
 const scQc = document.createElement("canvas"), scQx = scQc.getContext("2d", {willReadFrequently: true});
 // clear = one look is enough. Without a card's edges it isn't (a playmat with card art on it scores high)
@@ -128,11 +137,13 @@ function scGray(v){        // a 96-wide grey copy of what's in the frame: cheap 
   for (let i = 0; i < g.length; i++) g[i] = px[i * 4] * 0.3 + px[i * 4 + 1] * 0.59 + px[i * 4 + 2] * 0.11;
   g.w = W; g.h = H; return g;
 }
-function scCoarse(g){      // 8 x 8 averages with the overall brightness taken out: a small shake or a lamp changes little
-  const w = g.w >> 3, hh = g.h >> 3, o = new Float32Array(w * hh); let m = 0;
+function scCoarse(g){      // 8 x 8 averages with the brightness and contrast taken out: a small shake or a lamp changes little
+  const w = g.w >> 3, hh = g.h >> 3, o = new Float32Array(w * hh); let m = 0, q = 0;
   for (let y = 0; y < hh * 8; y++) for (let x = 0; x < w * 8; x++) o[(y >> 3) * w + (x >> 3)] += g[y * g.w + x] / 64;
   for (const a of o) m += a / o.length;
-  for (let i = 0; i < o.length; i++) o[i] -= m;
+  for (let i = 0; i < o.length; i++){ o[i] -= m; q += o[i] * o[i]; }
+  const k = 40 / Math.max(14, Math.sqrt(q / o.length));
+  for (let i = 0; i < o.length; i++) o[i] *= k;
   return o;
 }
 // "look" = run the model on this picture, "rest" = nothing new since the last answer, "wait" = moving / blurry
@@ -142,16 +153,16 @@ function scGate(v){
   const g = scGray(v), prev = sc.gPrev, move = scDiff(g, prev), sharp = scSharp(g), co = scCoarse(g); sc.gPrev = g;
   sc.sharpMax = Math.max(sharp, (sc.sharpMax || 0) * 0.98); sc.gate = {move, sharp, max: sc.sharpMax};
   const moving = move > SC_MOVE, blurry = sharp < sc.sharpMax * SC_SHARP;
-  if (moving || (sc.scene && scDiff(co, sc.scene) > SC_CHANGE * 1.5)){       // a new scene: start again
+  if (moving || (sc.scene && scDiff(co, sc.scene) > SC_CHANGE * 1.25)){       // a new scene: start again
     if (prev) sc.moved = true;
-    sc.scene = null; sc.buf = []; sc.txtMemo = null; sc.txtTries = 0; sc.tries = 0;
+    sc.scene = null; sc.buf = []; sc.txtMemo = null; sc.txtTries = 0; sc.tries = 0; sc.restN = 0;
   }
   if (sc.rest){
-    if (!moving && scDiff(co, sc.rest.g) <= SC_CHANGE && now - sc.rest.t < (sc.rest.card ? SC_RECHECK : SC_RECHECK0)){ sc.gateWhy = "resting"; return "rest"; }
+    if (!moving && scDiff(co, sc.rest.g) <= SC_CHANGE && now - sc.rest.t < sc.rest.ms && !(sc.rest.sharp && sharp > sc.rest.sharp * 1.3)){ sc.gateWhy = "resting"; return "rest"; }
     sc.rest = null;
   }
   // the same card drifting a little in someone's hand: look again now and then, not nonstop
-  if (!sc.moved && sc.inView && now - (sc.seenAt || 0) < 1500){ sc.gateWhy = "resting"; return "rest"; }
+  if (!sc.moved && sc.inView && now - (sc.seenAt || 0) < 3000){ sc.gateWhy = "resting"; return "rest"; }
   sc.gateWhy = moving ? "moving" : blurry ? "blurry" : "read"; sc.shaky = false;
   if (moving || blurry){
     sc.badAt ||= now;
@@ -171,14 +182,17 @@ async function scRun(q, fr){
 }
 // one live look: null = no answer this time; {c, sure, weak} otherwise (c null = no card there)
 async function scSteady(){
-  if (!sc.noAI) try { await scAILoad(); } catch(e){ sc.noAI = true; }
+  const my = sc.camN;
+  if (!sc.noAI && !scAI.m) try {      // still loading: back to the loop every second, so the camera can rest meanwhile
+    if (await Promise.race([scAILoad().then(() => 1), new Promise(r => setTimeout(r, 1000))]) !== 1){ sc.why = "wait"; return null; }
+  } catch(e){ if ((scAI.fails || 0) < 3) throw e; sc.noAI = true; }
   const g = scGate($("sc-video")); sc.why = g;
   if (g !== "look") return null;
   const co = sc.co; scGrab($("sc-video"));
-  if (sc.noAI){ scCut(scRaw, sc.fr); return {c: await scLook(await scLoad()), sure: false}; }
+  if (sc.noAI){ scCut(scRaw, sc.fr); const c = await scLook(await scLoad()); return {c, sure: false, weak: !sc.textSure}; }
   sc.tries = (sc.tries || 0) + 1; sc.restG = co;
   const q = scQuad(scRaw, sc.fr), one = await scRun(sc.tries % 3 ? q : null, sc.fr);      // every third try without the edges, in case they're wrong
-  if (sc.paused || !$("sc-dlg").open) return null;
+  if (sc.paused || !$("sc-dlg").open || my !== sc.camN) return null;
   if (sc.shaky) return one.ed >= SC_EDGE && one.sim >= SC_VERY && one.gap >= 0.12 ? {c: one.card, sure: true} : null;
   if (scClear(one)){ sc.txtWhy = "picture clear"; return {c: one.card, sure: true}; }
   if (one.sim < SC_MIN && sc.buf.length < 1) return {c: null, sure: false};
@@ -190,7 +204,7 @@ async function scSteady(){
   for (let j = 0; j < d; j++) avg[j] /= n;
   const r = scBest(avg), agree = sc.buf.every(b => b.name === sc.ai.name);
   if (r.sim < SC_MIN) return {c: null, sure: false};
-  if (!sc.card) scMsg("Hold still… checking which card this is.");
+  if (!sc.card) scMsg(sc.buf.some(b => b.ed >= SC_EDGE) ? "Hold still… checking which card this is." : "Fit the whole card inside the frame, with a little table showing around it.");
   if ((sc.txtTries || 0) < 3){
     if (sc.tries % 3 === 0 && q) scWarp(scRaw, q.q);
     const t = await scText(r.top, true);
@@ -198,7 +212,7 @@ async function scSteady(){
     if (t) return {c: t.c, sure: true};
   }
   if (sc.buf.length < 3) return null;
-  return agree && r.card && r.sim >= SC_OK && r.gap >= SC_GAP && (r.sim >= SC_CLEAR || sc.buf.some(b => b.ed >= SC_EDGE)) ? {c: r.card, sure: true, weak: true} : {c: null, sure: false};
+  return agree && r.card && r.sim >= SC_OK && r.gap >= SC_GAP && (r.sim >= SC_NOEDGE || sc.buf.some(b => b.ed >= SC_EDGE)) ? {c: r.card, sure: true, weak: true} : {c: null, sure: false};
 }
 """
 swap("function scGray(){        // a 96-wide", "const scDiff = ", "")
@@ -206,14 +220,16 @@ swap("// true = look at this picture; false = skip it", "const scMsg = ", GATE +
 swap("// the camera picture inside the frame (plus a little around it)", "// a card-shaped frame, or a sideways one", "")
 rep("const SC_WARM = 1000,", "const SC_WARM = 500,")
 rep("SC_GAP = 0.04,", "SC_GAP = 0.06,")
+rep("SC_MOVE = 7, SC_SHARP = 0.55,", "SC_MOVE = 16, SC_SHARP = 0.45,")      # a hand's normal shake is up to ~20, a card being moved 30+
 rep(", SC_SKIPMAX = 8,", ",")
 
 # Take a Photo and Scan Now: one picture, so both ways are tried, and text only confirms what the picture shortlisted
 swap("async function scFind(){", "function scLoad(){", r"""async function scFind(){
-  if (sc.noAI) return scLook(await scLoad());
+  sc.findWeak = false;
+  for (let i = 0; !sc.noAI && i < 3; i++) try { await scAILoad(); break; } catch(e){ if (i === 2) sc.noAI = true; else await new Promise(r => setTimeout(r, 800)); }
+  if (sc.noAI){ scCut(scRaw, sc.fr || [0, 0, scRaw.width, scRaw.height]); const c = await scLook(await scLoad()); sc.findWeak = !sc.textSure; return c; }
   let r, q = null;
   try {
-    await scAILoad();
     const W = scRaw.width, H = scRaw.height, ar = sc.wide || W > H * 1.05 ? 1039 / 744 : 744 / 1039;
     // the frame's place is known for the camera; in a photo the card can be any size
     const frs = sc.fr ? [sc.fr] : [0.95, 0.78, 0.62].map(s => { const w = Math.min(W, H * ar) * s, hh = w / ar; return [(W - w) / 2, (H - hh) / 2, w, hh]; });
@@ -223,17 +239,15 @@ swap("async function scFind(){", "function scLoad(){", r"""async function scFind
       const ai = sc.ai, p = await scRun(null, sc.fr ? fr : [0, 0, W, H]);
       if (r && r.sim >= p.sim){ sc.ai = ai; scWarp(scRaw, q.q); } else r = p;
     }
-  } catch(e){ sc.noAI = true; console.warn("Picture recognition isn't available here; reading the card's text instead.", e); scCut(scRaw, sc.fr || [0, 0, scRaw.width, scRaw.height]); return scLook(await scLoad()); }
+  } catch(e){ console.warn("The picture model didn't answer; reading the card's text instead.", e); sc.findWeak = true; scCut(scRaw, sc.fr || [0, 0, scRaw.width, scRaw.height]); return scLook(await scLoad()); }
   if (scClear(r)){ sc.txtWhy = "picture clear"; return r.card; }
   if (r.sim < SC_MIN) return null;
   sc.txtMemo = null; const t = await scText(r.top, true).catch(() => null);
-  return t ? t.c : r.sim >= SC_OK && r.gap >= SC_GAP && (r.sim >= SC_CLEAR || r.ed >= SC_EDGE) ? r.card : null;
+  if (t) return t.c;
+  sc.findWeak = true;      // only the picture says so, and not clearly: a question, never added by itself
+  return r.sim >= SC_OK && r.gap >= SC_GAP && (r.sim >= SC_NOEDGE || r.ed >= SC_EDGE) ? r.card : null;
 }
 """)
-rep("""    scCan.width = Math.round(img.naturalWidth * s); scCan.height = Math.round(img.naturalHeight * s);
-    scCan.getContext("2d").drawImage(img, 0, 0, scCan.width, scCan.height); URL.revokeObjectURL(url);""",
-    """    scRaw.width = Math.round(img.naturalWidth * s); scRaw.height = Math.round(img.naturalHeight * s);
-    scRawX.drawImage(img, 0, 0, scRaw.width, scRaw.height); URL.revokeObjectURL(url); sc.fr = null;""")
 
 # the loop: how soon to look again depends on what's going on
 rep("""    scGrab(v);
@@ -241,25 +255,108 @@ rep("""    scGrab(v);
     if (sc.paused || !$("sc-dlg").open) return;
     if (r){ if (r.sure && r.c) sc.run = {k: norm(r.c.name)}; scSaw(r.c); }""",
     """    const t0 = Date.now();
-    if (t0 - (sc.usedAt || t0) > SC_IDLE){ scStop(); sc.idle = true; scMsg("Camera resting to save battery. Tap here to keep scanning."); return; }
-    sc.ai = null; sc.gateWhy = ""; sc.txtWhy = ""; const r = await scSteady(); if (sc.why === "look") scDbg(r);
+    if (t0 - (sc.usedAt || t0) > SC_IDLE){ scRest(); return; }
+    sc.ai = null; sc.gateWhy = ""; sc.txtWhy = ""; const my = sc.camN, r = await scSteady(); if (sc.why === "look") scDbg(r);
     if (sc.paused || !$("sc-dlg").open) return;
-    if (r){
+    if (r && my === sc.camN){      // not an answer from before the camera was restarted
       // the picture hasn't moved since the last card: a different answer has to come twice before it replaces it
       if (r.sure && r.c && (sc.moved || !sc.inView)) sc.run = {k: norm(r.c.name)};
       scSaw(r.c, r.weak);
       const k = r.c && norm(r.c.name);
-      if (k ? k === sc.inView || k === sc.skip : sc.empty >= 3 && !sc.inView){ sc.rest = {g: sc.restG, t: Date.now(), card: !!k && !r.weak}; if (k) sc.moved = false; }
+      if (k ? k === sc.inView || k === sc.skip : sc.empty >= 3 && !sc.inView){
+        // the same answer again and again: check less and less often (15 s at most)
+        const n = sc.restN || 0, found = !!k && !r.weak; sc.restN = n + 1; if (k) sc.moved = false;
+        sc.rest = {g: sc.restG, t: Date.now(), ms: Math.min(15000, (found ? SC_RECHECK : SC_RECHECK0) * 2 ** n), sharp: found ? 0 : sc.gate.sharp};
+      }
       if (r.c || sc.rest){ sc.buf = []; sc.tries = 0; }
     }
     const took = Date.now() - t0;
-    wait = sc.why === "rest" ? 250 : sc.why === "wait" ? 120 : (sc.tries || 0) > 4 || sc.empty > 3 ? Math.min(1500, Math.max(200, took)) : 60;""")
+    wait = sc.why === "rest" ? 300 : sc.why === "wait" ? 120 : (sc.tries || 0) > 4 || sc.empty > 3 ? Math.min(1500, Math.max(200, took)) : 60;""")
 rep("""  sc.busy = true;
   try {
     const t0""", """  sc.busy = true; let wait = 120;
   try {
     const t0""")
+rep("""  } catch(e){ scMsg("The card reader couldn't load. Check your internet connection, then close the scanner and try again."); return; }
+  finally { sc.busy = false; }
+  sc.t""", """    sc.bad = 0;
+  } catch(e){        // one failed look doesn't end the scanning
+    console.warn("Scanner look failed, trying again.", e); sc.bad = (sc.bad || 0) + 1; wait = Math.min(8000, 500 * 2 ** sc.bad);
+    if (sc.paused || !$("sc-dlg").open) return;
+    scMsg(sc.bad < 4 ? "One moment, getting the card reader going…" : "The card reader couldn't load. Check your internet connection; it keeps trying.");
+  }
+  finally { sc.busy = false; }
+  sc.t""")
 rep("  sc.t = setTimeout(scTick, 150);", "  sc.t = setTimeout(scTick, wait);")
+
+# what's behind the scanner waits until it closes: redrawing it took 0.1-0.25 s per card on a phone
+rep("function renderSummary(){ return", "const scLate = () => document.documentElement.classList.contains(\"scanning\") && (sc.late = true);\nfunction renderSummary(){ if (scLate()) return; return")
+rep("function renderPack(){\n", "function renderPack(){\n  if (scLate()) return;\n")
+rep("""if (document.visibilityState !== "visible" || !sb) return;
+  if (cloudUser && shopP()""", """if (document.visibilityState !== "visible" || !sb || document.documentElement.classList.contains("scanning")) return;
+  if (cloudUser && shopP()""")
+rep("setInterval(() => { if (shc && !document.hidden) shcRefresh(); }, 20000);", "setInterval(() => { if (shc && !document.hidden && !document.documentElement.classList.contains(\"scanning\")) shcRefresh(); }, 20000);")
+rep("if (m && m.sure) return m.c;", "sc.textSure = !!(m && m.sure); if (sc.textSure) return m.c;")
+rep("sc.paused || sc.busy ||", "sc.paused || sc.busy || sc.hold ||")
+
+# the text reader can freeze too: no answer in 20 s = a fresh one next time (loading: 90 s)
+rep("""if (sc.tm !== tm){ await w.setParameters({thresholding_method: tm}); sc.tm = tm; }""", "", 2)
+rep("(await w.recognize(flip ? scFlipped() : scCan)).data", "(await scOcr(w, tm, flip ? scFlipped() : scCan)).data", 2)
+rep("function scLoad(){", """const scLimit = (p, ms) => { let t; return Promise.race([p, new Promise((_, no) => { t = setTimeout(() => no(new Error("the text reader didn't answer")), ms); })]).finally(() => clearTimeout(t)); };
+async function scOcr(w, tm, img){
+  try {
+    if (sc.tm !== tm){ await scLimit(w.setParameters({thresholding_method: tm}), 20000); sc.tm = tm; }
+    return await scLimit(w.recognize(img), 20000);
+  } catch(e){
+    if (sc.worker === w){ sc.worker = null; sc.ready = null; sc.tm = undefined; sc.reads = 0; }
+    try { w.terminate(); } catch(_){}
+    throw e;
+  }
+}
+function scLoad(){""")
+rep("  sc.ready = new Promise((ok, no) => { if (window.Tesseract)", "  sc.ready = scLimit(new Promise((ok, no) => { if (window.Tesseract)")
+rep("sc.worker = w; return w; })\n", "sc.worker = w; return w; }), 90000)\n")
+rep("r = scAgree(all, top, strict); if (r) break;\n    }\n  } finally {", "r = scAgree(all, top, strict); if (r) break;\n    }\n  } catch(e){ console.warn(e); sc.txtWhy = \"text reader stopped\"; return null; }\n  finally {")
+
+# Scan Now and Take a Photo: never at the same time as a live look (they share the pictures), and nothing is added when
+# the scanner was closed meanwhile
+swap("""$("sc-snap").addEventListener(""", "// ---- deck checker", """$("sc-snap").addEventListener("click", async () => {
+  if (sc.hold) return;
+  if (sc.idle) await scWake();
+  const v = $("sc-video"); if (!sc.stream || !v.videoWidth) return;
+  scHold(scAI.m || sc.noAI ? "Scanning…" : "Getting the card reader ready…", () => { if (!sc.stream) return null; scGrab(v); return scFind(); },
+    "Couldn't recognise that. Hold the card inside the frame and try again.", "Couldn't read that. Check your internet connection and try again.", 1200);
+});
+$("sc-file").addEventListener("change", e => {
+  const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+  sc.txtWhy = "";
+  scHold("Reading the photo…", async () => {
+    const url = URL.createObjectURL(f), img = new Image();
+    try { await new Promise((ok, no) => { img.onload = ok; img.onerror = no; img.src = url; }); } finally { URL.revokeObjectURL(url); }
+    const s = Math.min(1, 1400 / Math.max(img.naturalWidth, img.naturalHeight));
+    scRaw.width = Math.round(img.naturalWidth * s); scRaw.height = Math.round(img.naturalHeight * s);
+    scRawX.drawImage(img, 0, 0, scRaw.width, scRaw.height); sc.fr = null;
+    return scFind();
+  }, "Couldn't read that card. Take the photo closer, with the card filling the picture, in good light.", "Couldn't read that photo. Try again, or type the card's name in the box under the scanner.", 2500);
+});
+async function scHold(msg, job, none, failed, after){
+  if (sc.hold) return;
+  const my = sc.openN, here = () => my === sc.openN && $("sc-dlg").open;
+  sc.hold = true; clearTimeout(sc.t); scMsg(msg);
+  try {
+    for (let i = 0; sc.busy && i < 600; i++) await new Promise(r => setTimeout(r, 50));      // the live look in progress
+    if (!here()) return;
+    if (sc.busy){ scMsg("Still busy with the last look. Try again in a moment."); return; }
+    let c; sc.busy = sc.photo = true;
+    try { c = await job(); } finally { sc.busy = sc.photo = false; }
+    if (!here()) return;
+    if (c){ sc.skip = ""; sc.inView = ""; sc.run = {k: norm(c.name)}; scSaw(c, sc.findWeak); }      // read once, so no second look
+    else scMsg(none);
+  } catch(e){ console.warn(e); if (here()) scMsg(failed); }
+  finally { sc.hold = false; if ($("sc-dlg").open){ clearTimeout(sc.t); sc.t = setTimeout(scTick, after); } }
+}
+
+""")
 
 # a weak answer is only a question: shown, never added by itself
 rep("function scSaw(c){", "function scSaw(c, weak){")
@@ -278,27 +375,63 @@ rep("""  scShow(c, again);
   if (sc.auto && !again){""")
 
 # camera and battery
-rep("width: {ideal: 1920}, height: {ideal: 1080}}}", "width: {ideal: 1920}, height: {ideal: 1080}, frameRate: {ideal: 24, max: 30}}}")
-rep("sc.sharpMax = 0; sc.skips = 0;", "sc.sharpMax = 0; sc.badAt = 0; sc.rest = null; sc.scene = null; sc.moved = true; sc.tries = 0; sc.txtMemo = null; sc.txtTries = 0; sc.usedAt = Date.now();")
-rep("scAILoad().then(() => { scLoad().catch(() => {}); }, () => {", "scAILoad().then(() => {}, () => {")
+swap("  try { sc.stream = await navigator.mediaDevices.getUserMedia(", "  const v = $(\"sc-video\"); v.srcObject", """  const my = sc.camN = (sc.camN || 0) + 1, gone = () => my !== sc.camN || !$("sc-dlg").open; let s;
+  sc.asking = true;
+  try { s = await navigator.mediaDevices.getUserMedia({audio: false, video: {facingMode: {ideal: "environment"}, width: {ideal: 1280}, height: {ideal: 720}, frameRate: {ideal: 24, max: 30}}}); }
+  catch(e){
+    if (gone()) return;
+    sc.asking = false; const no = e.name === "NotAllowedError"; sc.idle = !no;
+    scMsg(no ? "Camera access is blocked. Allow the camera for this site in your browser's settings, or use Take a Photo Instead below." : "Couldn't start the camera. Tap here to try again, or use Take a Photo Instead below."); return;
+  }
+  if (gone()){ s.getTracks().forEach(t => t.stop()); return; }      // closed or restarted meanwhile: don't leave it running
+  sc.asking = false; sc.stream = s; scAwake(true);
+  // the phone took the camera away (a call, another app)
+  s.getVideoTracks()[0].addEventListener("ended", () => {
+    if (sc.stream !== s || document.hidden) return;
+    const quick = Date.now() - sc.camAt < 3000; scStop();
+    if (quick){ sc.idle = true; scMsg("The camera stopped. Tap here to start it again."); } else scWake();
+  });
+""")
+rep("  clearTimeout(sc.t); sc.paused = true;\n", "  clearTimeout(sc.t); sc.paused = true; sc.camN = (sc.camN || 0) + 1; sc.asking = false; scAwake(false);\n")
+rep("function scStop(){", """function scAwake(on){      // the screen stays on while the camera does
+  if (!navigator.wakeLock) return;
+  if (on) sc.lock ||= navigator.wakeLock.request("screen").catch(() => null);
+  else if (sc.lock){ sc.lock.then(l => l && l.release().catch(() => {})); sc.lock = null; }
+}
+function scStop(){""")
+rep("sc.sharpMax = 0; sc.skips = 0;", "sc.sharpMax = 0; sc.badAt = 0; sc.rest = null; sc.scene = null; sc.moved = true; sc.tries = 0; sc.restN = 0; sc.txtMemo = null; sc.txtTries = 0; sc.usedAt = Date.now();")
+rep("scAILoad().then(() => { scLoad().catch(() => {}); }, () => { sc.noAI = true; return scLoad(); }).then(", "sc.noAI = false; sc.bad = scAI.fails = 0; scAILoad().then(")
+rep(""".catch(() => scMsg("The card reader couldn't load. Check your internet connection, then close the scanner and try again."));
+  scCamera();""", """.catch(() => {});      // the live loop tries again and says so
+  scCamera();""")
+rep("""    .catch(e => { scAI.ready = null; throw e; });""", """    .catch(e => { scAI.ready = null; scAI.fails = (scAI.fails || 0) + 1; throw e; });""")
+rep("""import("./scan-ai.js")""", """import("./scan-ai.js" + (scAI.fails ? "?try=" + scAI.fails : ""))""")      # browsers remember a failed import
 rep("  sc.paused = false; sc.skip = \"\"; sc.inView = \"\"; sc.card = null;", "  document.documentElement.classList.add(\"scanning\"); sc.idle = sc.bg = sc.weak = false; sc.run = null;\n  sc.paused = false; sc.skip = \"\"; sc.inView = \"\"; sc.card = null;")
-rep("""$("sc-dlg").addEventListener("close", scStop);""", """$("sc-dlg").addEventListener("close", () => { document.documentElement.classList.remove("scanning"); sc.idle = sc.bg = false; scStop(); });
+rep("""$("sc-dlg").addEventListener("close", scStop);""", """$("sc-dlg").addEventListener("close", () => {
+  document.documentElement.classList.remove("scanning"); sc.idle = sc.bg = false; sc.openN = (sc.openN || 0) + 1; scStop();
+  if (sc.late){ sc.late = false; renderPack(); renderSummary(); }
+  offerPoll(); if (shc) shcRefresh();
+});
 $("sc-dlg").addEventListener("pointerdown", () => { sc.usedAt = Date.now(); });
 $("sc-cam").addEventListener("click", () => { if (sc.idle) scWake(); });
-function scWake(){ sc.idle = false; sc.paused = !!sc.photo; scMsg(scLooking()); return scCamera(); }""")
+function scWake(){ sc.idle = false; sc.paused = false; if (!sc.hold) scMsg(scLooking()); return scCamera(); }
+// a minute without a new card: the camera goes off. Still loading: it comes back by itself once the reader is ready
+function scRest(){
+  scStop(); sc.idle = true;
+  if (scAI.m || sc.noAI){ scMsg("Camera resting to save battery. Tap here to keep scanning."); return; }
+  const my = sc.openN, still = () => sc.idle && my === sc.openN && $("sc-dlg").open;
+  scMsg("Still getting the card reader ready. The camera comes back by itself when it's done, or tap here.");
+  scAILoad().then(() => { if (still() && !document.hidden) scWake(); }, () => { if (still()) scMsg("The card reader couldn't load. Check your internet connection, then tap here to try again."); });
+}""")
 swap("""document.addEventListener("visibilitychange", () => {
   if (document.hidden || !$("sc-dlg").open) return;""", "// 🔦 Flash", """// in the background the camera is off; it comes back with the page
 document.addEventListener("visibilitychange", () => {
   if (!$("sc-dlg").open) return;
-  if (document.hidden){ if (sc.stream){ sc.bg = true; scStop(); } }
+  if (document.hidden){ if (sc.stream || sc.asking){ sc.bg = true; scStop(); } }
   else if (sc.bg){ sc.bg = false; scWake(); }
 });
 """)
-rep("""  const v = $("sc-video"); if (!sc.stream || !v.videoWidth) return;
-  for""", """  const v = $("sc-video"); if (sc.idle) await scWake();
-  if (!sc.stream || !v.videoWidth) return;
-  for""")
-rep("  sc.card = null; sc.inView = \"\"; $(\"sc-res\").hidden = true;", "  sc.card = null; sc.inView = \"\"; sc.rest = null; sc.weak = false; $(\"sc-res\").hidden = true;")
+rep("  sc.card = null; sc.inView = \"\"; $(\"sc-res\").hidden = true;", "  sc.card = null; sc.inView = \"\"; sc.rest = null; sc.restN = 0; sc.weak = false; $(\"sc-res\").hidden = true;")
 rep("sc.wide = !sc.wide; sc.empty = 0;", "sc.wide = !sc.wide; sc.empty = 0; sc.rest = null; sc.scene = null; sc.gPrev = null; sc.sharpMax = 0; sc.buf = [];")
 rep("sc.fn = {scRead, scCol, scMatch};", """// one picture through the live camera's rules for a single look, for tests
 async function scLookNow(can, fr){
